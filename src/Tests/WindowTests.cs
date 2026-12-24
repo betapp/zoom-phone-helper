@@ -16,6 +16,7 @@ namespace ZoomHelper.Tests
         {
             TestRunner.Run("Workspace actions share a size and the active tab joins its panel", WorkspaceLayout);
             TestRunner.Run("Contact list puts recognized contacts first and preserves selection", RecognizedContacts);
+            TestRunner.Run("Copy uses the clicked or selected contact's full name and handles a busy clipboard", CopyContactName);
             TestRunner.Run("First launch shows profile creation and writes nothing before save", FirstLaunch);
             TestRunner.Run("Profile picker opens in English and applies each profile's options", ProfileSwitch);
             TestRunner.Run("Each embedded catalog supplies labels and format placeholders", Languages);
@@ -41,6 +42,9 @@ namespace ZoomHelper.Tests
                 var tabs = (TabControl)window.FindName("WorkspaceTabs");
                 var contacts = (TabItem)window.FindName("ContactsTab");
                 var log = (TabItem)window.FindName("ZoomLogTab");
+                var results = (ListBox)window.FindName("Results");
+                var search = (TextBox)window.FindName("Search");
+                var add = (Button)window.FindName("Add");
                 tabs.SelectedItem = contacts;
                 foreach (string language in new[] { "en", "de", "ru", "uk", "es" })
                 {
@@ -48,8 +52,11 @@ namespace ZoomHelper.Tests
                     window.UpdateLayout();
                     var edit = (Button)window.FindName("Edit");
                     Assert.True(edit.ActualWidth >= 96, "The contact actions have room for text.");
-                    Assert.True(((Button)window.FindName("Add")).ActualWidth > edit.ActualWidth,
+                    Assert.True(add.ActualWidth > edit.ActualWidth,
                         "The compact layout keeps the new contact action readable in " + language);
+                    Assert.True(results.TranslatePoint(new Point(0, results.ActualHeight), search).Y <= 0 &&
+                        search.TranslatePoint(new Point(0, search.ActualHeight), add).Y <= 0,
+                        "Search is between the list and the contact actions in " + language);
                     var profileButton = (Button)window.FindName("ProfileButton");
                     Assert.True(profileButton.ActualWidth > edit.ActualWidth, "The profile name has extra room in " + language);
                     Assert.Equal(edit.ActualHeight, profileButton.ActualHeight, "The profile button matches the action height.");
@@ -65,6 +72,7 @@ namespace ZoomHelper.Tests
                 Assert.Equal(0d, contactsFrame.BorderThickness.Bottom, "The selected Contacts tab joins its panel.");
                 tabs.SelectedItem = log;
                 window.UpdateLayout();
+                Assert.True(search.IsVisible && !add.IsVisible, "The log keeps search available and hides contact actions.");
                 var logFrame = (Border)log.Template.FindName("TabFrame", log);
                 Assert.Equal(0d, logFrame.BorderThickness.Bottom, "The selected Log tab joins its panel.");
                 Assert.Equal(1d, contactsFrame.BorderThickness.Bottom, "The inactive tab has a closed border.");
@@ -124,6 +132,61 @@ namespace ZoomHelper.Tests
                 AssertOrder(results, zimmer, lehmann);
             }
             finally { window.Close(); }
+        }
+
+        private static void CopyContactName()
+        {
+            using (var folder = new TestFolder())
+            {
+                var store = new ContactStore(folder.Path);
+                var contacts = new List<Contact>
+                {
+                    new Contact("0001", "Ada Adler"),
+                    new Contact("0002", "María José Müller-Schönberg")
+                };
+                store.Create("Copy test", new ProfileSettings(contacts, 352, 650) { Language = "en" });
+                string copied = null;
+                bool busy = false;
+                var main = new DirectoryWindow(store, name =>
+                {
+                    if (busy) throw new System.Runtime.InteropServices.COMException();
+                    copied = name;
+                });
+                Window window = main.Window;
+                try
+                {
+                    window.Opacity = 0;
+                    window.ShowActivated = false;
+                    window.ShowInTaskbar = false;
+                    window.Show();
+                    main.Start(folder.Path);
+                    Click((Button)Dialog(window).FindName("OpenProfile"));
+                    window.UpdateLayout();
+
+                    var results = (ListBox)window.FindName("Results");
+                    Assert.True(!ApplicationCommands.Copy.CanExecute(null, results), "Keyboard copy requires a selection.");
+                    var item = (ListBoxItem)results.ItemContainerGenerator.ContainerFromIndex(1);
+                    var presenter = (ContentPresenter)((Border)item.Template.FindName("Row", item)).Child;
+                    var button = (Button)results.ItemTemplate.FindName("CopyName", presenter);
+                    Assert.True(button.IsEnabled && button.IsVisible, "Each name can be copied without selecting a row first.");
+                    results.SelectedIndex = 0;
+                    ((RoutedCommand)button.Command).Execute(button.CommandParameter, button);
+                    Assert.Equal(contacts[1].Name, copied, "The button copies the full name from its row without the digits.");
+                    Assert.True(((ContactRow)item.Content).IsCopied, "The copied row confirms success.");
+
+                    ApplicationCommands.Copy.Execute(null, results);
+                    Assert.Equal(contacts[0].Name, copied, "Keyboard copy uses the selected contact.");
+                    ((TextBox)window.FindName("Search")).Text = "0002";
+                    Assert.True(!ApplicationCommands.Copy.CanExecute(null, results), "A filtered-out selection cannot be copied.");
+                    results.SelectedIndex = 0;
+                    busy = true;
+                    ApplicationCommands.Copy.Execute(null, results);
+                    Assert.Equal(Localize.Get("CopyNameError"), ((TextBlock)Dialog(window).FindName("NoticeText")).Text,
+                        "A busy clipboard shows a localized error.");
+                    Assert.True(!((ContactRow)results.SelectedItem).IsCopied, "A failed copy does not show success.");
+                }
+                finally { window.Close(); }
+            }
         }
 
         private static void FirstLaunch()

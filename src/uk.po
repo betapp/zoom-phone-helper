@@ -221,6 +221,18 @@ msgctxt "Contacts"
 msgid "Contacts"
 msgstr "Контакти"
 
+msgctxt "CopyName"
+msgid "Copy name"
+msgstr "Копіювати ім’я"
+
+msgctxt "CopyNameError"
+msgid "Couldn’t copy the name to the clipboard. Please try again."
+msgstr "Не вдалося скопіювати ім’я до буфера обміну. Спробуйте ще раз."
+
+msgctxt "CopyNameShortcut"
+msgid "Copy name (Ctrl+C)"
+msgstr "Копіювати ім’я (Ctrl+C)"
+
 msgctxt "CreateProfile"
 msgid "Create a profile"
 msgstr "Створити профіль"
@@ -770,8 +782,8 @@ msgid "Profiles and contacts"
 msgstr "Профілі й контакти"
 
 msgctxt "HelpContactsText"
-msgid "Choose a profile at startup. Save the name and last four digits of each phone number. Search by name or digits."
-msgstr "Виберіть профіль під час запуску. Збережіть ім’я та останні чотири цифри номера. Шукайте за іменем або цифрами."
+msgid "Choose a profile at startup. Save the name and last four digits of each phone number. Search by name or digits. Click the copy icon next to a name or select a contact and press Ctrl+C."
+msgstr "Виберіть профіль під час запуску. Збережіть ім’я та останні чотири цифри номера. Шукайте за іменем або цифрами. Натисніть значок копіювання поруч з іменем або виберіть контакт і натисніть Ctrl+C."
 
 msgctxt "HelpZoomText"
 msgid "You need host or co-host permissions for this feature. Open the participant list in the Windows Zoom app. The helper matches the last three or four visible digits. Choose Rename to apply clear matches."
@@ -886,8 +898,8 @@ msgid "Windows could not start the updater. Error {0}."
 msgstr "Windows не вдалося запустити оновлення. Помилка {0}."
 
 msgctxt "EmbeddedReleaseNotes"
-msgid "### License change\n\n- This release is available under the MIT License with the Commons Clause v1.0. Versions through v2.11.0.4 are available under the MIT License.\n- The full terms are available in the LICENSE file on GitHub and in **About** after installing this release."
-msgstr "### Зміна ліцензії\n\n- Цей випуск доступний за ліцензією MIT з умовою Commons Clause v1.0. Версії до v2.11.0.4 включно доступні за ліцензією MIT.\n- Повний текст умов доступний у файлі LICENSE на GitHub і в розділі **Про програму** після встановлення цього випуску."
+msgid "### Contacts\n\n- Click the copy icon next to a name or select a contact and press **Ctrl+C**. A check mark confirms that the full name was copied without the phone number.\n- The search bar now sits directly below the contact list, above the contact buttons."
+msgstr "### Контакти\n\n- Натисніть значок копіювання поруч з іменем або виберіть контакт і натисніть **Ctrl+C**. Позначка підтверджує, що ім’я скопійовано повністю, без номера телефону.\n- Рядок пошуку тепер розташований одразу під списком контактів, над кнопками дій."
 
 msgctxt "UpdateReleaseNotReachable"
 msgid "GitHub could not deliver the release (HTTP 404). Automatic updates need a publicly accessible release."

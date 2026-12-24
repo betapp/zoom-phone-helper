@@ -220,6 +220,18 @@ msgctxt "Contacts"
 msgid "Contacts"
 msgstr ""
 
+msgctxt "CopyName"
+msgid "Copy name"
+msgstr ""
+
+msgctxt "CopyNameError"
+msgid "Couldn’t copy the name to the clipboard. Please try again."
+msgstr ""
+
+msgctxt "CopyNameShortcut"
+msgid "Copy name (Ctrl+C)"
+msgstr ""
+
 msgctxt "CreateProfile"
 msgid "Create a profile"
 msgstr ""
@@ -769,7 +781,7 @@ msgid "Profiles and contacts"
 msgstr ""
 
 msgctxt "HelpContactsText"
-msgid "Choose a profile at startup. Save the name and last four digits of each phone number. Search by name or digits."
+msgid "Choose a profile at startup. Save the name and last four digits of each phone number. Search by name or digits. Click the copy icon next to a name or select a contact and press Ctrl+C."
 msgstr ""
 
 msgctxt "HelpZoomText"
@@ -885,7 +897,7 @@ msgid "Windows could not start the updater. Error {0}."
 msgstr ""
 
 msgctxt "EmbeddedReleaseNotes"
-msgid "### License change\n\n- This release is available under the MIT License with the Commons Clause v1.0. Versions through v2.11.0.4 are available under the MIT License.\n- The full terms are available in the LICENSE file on GitHub and in **About** after installing this release."
+msgid "### Contacts\n\n- Click the copy icon next to a name or select a contact and press **Ctrl+C**. A check mark confirms that the full name was copied without the phone number.\n- The search bar now sits directly below the contact list, above the contact buttons."
 msgstr ""
 
 msgctxt "UpdateReleaseNotReachable"

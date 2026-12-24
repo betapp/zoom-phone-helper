@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Linq;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 
@@ -96,6 +97,7 @@ namespace ZoomHelper
         internal readonly Contact Contact;
         public string Number { get { return Contact.Suffix; } }
         public string Name { get { return Contact.Name; } }
+        public bool IsCopied { get; private set; }
         public ContactPresence Presence { get; private set; }
         internal bool IsRecognized { get { return Presence == ContactPresence.Pending || Presence == ContactPresence.Renamed; } }
         public string PresenceText
@@ -118,17 +120,32 @@ namespace ZoomHelper
             Presence = presence;
         }
 
+        internal async Task ShowCopied()
+        {
+            if (IsCopied)
+                return;
+
+            IsCopied = true;
+            Notify("IsCopied");
+            await Task.Delay(1200);
+            IsCopied = false;
+            Notify("IsCopied");
+        }
+
         internal void SetPresence(ContactPresence presence)
         {
             if (presence == Presence)
                 return;
             Presence = presence;
+            Notify("Presence");
+            Notify("PresenceText");
+        }
+
+        private void Notify(string property)
+        {
             var handler = PropertyChanged;
             if (handler != null)
-            {
-                handler(this, new PropertyChangedEventArgs("Presence"));
-                handler(this, new PropertyChangedEventArgs("PresenceText"));
-            }
+                handler(this, new PropertyChangedEventArgs(property));
         }
     }
 }

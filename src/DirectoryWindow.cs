@@ -1,8 +1,9 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.ComponentModel;
-using System.Threading.Tasks;
 using System.Linq;
+using System.Runtime.InteropServices;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -16,6 +17,7 @@ namespace ZoomHelper
         internal readonly Window Window;
 
         private readonly ContactStore store;
+        private readonly Action<string> copyText;
         private readonly DialogHost dialogs;
         private readonly FrameworkElement body;
         private readonly TextBox search;
@@ -40,9 +42,10 @@ namespace ZoomHelper
         private bool closeWithoutSaving;
         private List<Contact> Contacts { get { return profile.Contacts; } }
 
-        internal DirectoryWindow(ContactStore store)
+        internal DirectoryWindow(ContactStore store, Action<string> copyText = null)
         {
             this.store = store;
+            this.copyText = copyText ?? Clipboard.SetText;
             Window = Program.Load<Window>("Directory.xaml");
             Window.Title = Localize.Format("AppTitle", Program.AppVersion);
             Program.UseDarkCaption(Window);
@@ -92,6 +95,8 @@ namespace ZoomHelper
             edit.Click += delegate { EditContact(Selected); };
             remove.Click += delegate { RemoveContact(); };
             results.SelectionChanged += delegate { UpdateActions(); };
+            results.CommandBindings.Add(new CommandBinding(ApplicationCommands.Copy, CopyName,
+                (sender, args) => args.CanExecute = args.Parameter is ContactRow || Selected != null));
             results.MouseDoubleClick += OnDoubleClick;
             Window.PreviewKeyDown += OnKeyDown;
             Refresh();
@@ -444,14 +449,30 @@ namespace ZoomHelper
             search.Focus();
         }
 
+        private async void CopyName(object sender, ExecutedRoutedEventArgs args)
+        {
+            var row = args.Parameter as ContactRow ?? results.SelectedItem as ContactRow;
+            if (row == null)
+                return;
+
+            try { copyText(row.Name); }
+            catch (ExternalException)
+            {
+                dialogs.Notify(Localize.Get("CopyName"), Localize.Get("CopyNameError"));
+                return;
+            }
+            await row.ShowCopied();
+        }
+
         private void OnDoubleClick(object sender, MouseButtonEventArgs args)
         {
-            var source = args.OriginalSource as DependencyObject;
-            if (args.ChangedButton == MouseButton.Left && source != null &&
-                ItemsControl.ContainerFromElement(results, source) is ListBoxItem && Selected != null)
-            {
+            var source = args.OriginalSource as FrameworkElement;
+            if (args.ChangedButton != MouseButton.Left || source == null ||
+                source is ButtonBase || source.TemplatedParent is ButtonBase)
+                return;
+
+            if (ItemsControl.ContainerFromElement(results, source) is ListBoxItem && Selected != null)
                 EditContact(Selected);
-            }
         }
 
         private void OnKeyDown(object sender, KeyEventArgs args)

@@ -221,6 +221,18 @@ msgctxt "Contacts"
 msgid "Contacts"
 msgstr "Kontakte"
 
+msgctxt "CopyName"
+msgid "Copy name"
+msgstr "Namen kopieren"
+
+msgctxt "CopyNameError"
+msgid "Couldn’t copy the name to the clipboard. Please try again."
+msgstr "Der Name konnte nicht in die Zwischenablage kopiert werden. Bitte versuche es erneut."
+
+msgctxt "CopyNameShortcut"
+msgid "Copy name (Ctrl+C)"
+msgstr "Namen kopieren (Strg+C)"
+
 msgctxt "CreateProfile"
 msgid "Create a profile"
 msgstr "Profil anlegen"
@@ -770,8 +782,8 @@ msgid "Profiles and contacts"
 msgstr "Profile und Kontakte"
 
 msgctxt "HelpContactsText"
-msgid "Choose a profile at startup. Save the name and last four digits of each phone number. Search by name or digits."
-msgstr "Wähle beim Start ein Profil. Speichere pro Telefonnummer den Namen und die letzten vier Ziffern. Die Suche findet Namen und Ziffern."
+msgid "Choose a profile at startup. Save the name and last four digits of each phone number. Search by name or digits. Click the copy icon next to a name or select a contact and press Ctrl+C."
+msgstr "Wähle beim Start ein Profil. Speichere pro Telefonnummer den Namen und die letzten vier Ziffern. Die Suche findet Namen und Ziffern. Klicke zum Kopieren auf das Symbol neben dem Namen oder wähle einen Kontakt aus und drücke Strg+C."
 
 msgctxt "HelpZoomText"
 msgid "You need host or co-host permissions for this feature. Open the participant list in the Windows Zoom app. The helper matches the last three or four visible digits. Choose Rename to apply clear matches."
@@ -886,8 +898,8 @@ msgid "Windows could not start the updater. Error {0}."
 msgstr "Windows konnte das Update-Programm nicht starten. Fehler {0}."
 
 msgctxt "EmbeddedReleaseNotes"
-msgid "### License change\n\n- This release is available under the MIT License with the Commons Clause v1.0. Versions through v2.11.0.4 are available under the MIT License.\n- The full terms are available in the LICENSE file on GitHub and in **About** after installing this release."
-msgstr "### Lizenzwechsel\n\n- Für dieses Release gilt die MIT-Lizenz mit Commons Clause v1.0. Für Versionen bis einschließlich v2.11.0.4 gilt die MIT-Lizenz.\n- Den vollständigen Text findest du in der Datei LICENSE auf GitHub und nach der Installation unter **Über**."
+msgid "### Contacts\n\n- Click the copy icon next to a name or select a contact and press **Ctrl+C**. A check mark confirms that the full name was copied without the phone number.\n- The search bar now sits directly below the contact list, above the contact buttons."
+msgstr "### Kontakte\n\n- Klicke auf das Kopiersymbol neben dem Namen oder wähle einen Kontakt aus und drücke **Strg+C**. Ein Häkchen bestätigt, dass der vollständige Name ohne Telefonnummer kopiert wurde.\n- Die Suchleiste steht jetzt direkt unter der Kontaktliste, über den Schaltflächen für die Kontakte."
 
 msgctxt "UpdateReleaseNotReachable"
 msgid "GitHub could not deliver the release (HTTP 404). Automatic updates need a publicly accessible release."
