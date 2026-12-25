@@ -11,12 +11,27 @@ namespace ZoomHelper.Tests
     {
         internal static void Run()
         {
+            TestRunner.RunWindow("Changing the poll interval reschedules an active Autopilot", PollInterval);
             TestRunner.RunWindow("A hidden caller does not stop Autopilot or block other callers", DeferredCaller);
             TestRunner.RunWindow("Autopilot stops after three consecutive rename failures", RepeatedFailures);
             TestRunner.RunWindow("Autopilot waits for a visible Zoom window before pulsing", PulseRequiresZoom);
             TestRunner.RunWindow("Only changes in presence or conflicts refresh the directory during checks", DirectoryRefresh);
             TestRunner.RunWindow("Newer manual scan wins over a delayed window probe", DelayedProbe);
             TestRunner.RunWindow("Profile changes invalidate a delayed automatic scan", DelayedAutomaticScan);
+        }
+
+        private static void PollInterval(Window window)
+        {
+            var contacts = new List<Contact>();
+            var monitor = new ZoomMonitor(window, () => contacts, () => true, () => { });
+            monitor.ChangeProfile(new ProfileSettings { Autopilot = true, PollIntervalSeconds = 60 });
+            Assert.Equal(60, monitor.PollIntervalSeconds, "The timer takes the profile interval.");
+            monitor.PollIntervalSeconds = 17;
+            Assert.Equal(20, monitor.PollIntervalSeconds, "The active timer only accepts ten-second steps.");
+            Assert.True(monitor.IsEnabled, "Changing the interval leaves Autopilot enabled.");
+            monitor.ChangeProfile(new ProfileSettings());
+            Assert.Equal(10, monitor.PollIntervalSeconds, "A new profile restores the default timer interval.");
+            monitor.ChangeProfile(null);
         }
 
         private static void DeferredCaller(Window window)
@@ -239,7 +254,7 @@ namespace ZoomHelper.Tests
                 {
                     TestRunner.Wait(readStarted.Task);
                     contacts = new List<Contact> { next };
-                    monitor.ChangeProfile(true, false);
+                    monitor.ChangeProfile(new ProfileSettings());
                 }
                 finally { allowScan.Set(); }
                 TestRunner.Wait(older);

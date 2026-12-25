@@ -70,7 +70,7 @@ namespace ZoomHelper
                 UpdateZoomControls, pulse: ShowZoomPulse, autopilotStopped: AutopilotStopped);
             updates = new UpdatePrompt(Window, dialogs, () => zoomMonitor.IsRenaming, SaveWindowSize, RestartToUpdate);
             appMenu = new AppMenu((Button)Window.FindName("AppMenuButton"), dialogs, () => updates.Check(true), updates.ShowAbout,
-                () => activeProfile != null, () => profile.ScreenPulse != false, SetScreenPulse);
+                () => activeProfile == null ? null : profile, SetScreenPulse, SetPollInterval);
             screenPulse.ActivityChanged += zoomMonitor.SetPulseActive;
             autopilotToggle.Click += async delegate { await ToggleAutopilot(); };
             Window.Closed += delegate { screenPulse.Dispose(); };
@@ -143,7 +143,7 @@ namespace ZoomHelper
         private async Task ToggleAutopilot()
         {
             bool enable = autopilotToggle.IsChecked == true;
-            if (!SaveProfileOptions(enable, profile.ScreenPulse) && enable)
+            if (!SaveProfileOptions(next => next.Autopilot = enable) && enable)
             {
                 UpdateActions();
                 return;
@@ -172,7 +172,7 @@ namespace ZoomHelper
 
         private void SetScreenPulse(bool enabled)
         {
-            SaveProfileOptions(profile.Autopilot, enabled);
+            SaveProfileOptions(next => next.ScreenPulse = enabled);
             if (!enabled)
             {
                 profile.ScreenPulse = false;
@@ -180,14 +180,19 @@ namespace ZoomHelper
             }
         }
 
-        private bool SaveProfileOptions(bool? autopilot, bool? pulse)
+        private void SetPollInterval(int seconds)
+        {
+            if (seconds != profile.PollIntervalSeconds && SaveProfileOptions(next => next.PollIntervalSeconds = seconds))
+                zoomMonitor.PollIntervalSeconds = profile.PollIntervalSeconds;
+        }
+
+        private bool SaveProfileOptions(Action<ProfileSettings> change)
         {
             if (activeProfile == null)
                 return false;
 
             var next = CurrentSettings(Contacts);
-            next.Autopilot = autopilot;
-            next.ScreenPulse = pulse;
+            change(next);
             return TryFileAction(() => SaveProfile(next), Localize.Get("SaveSettingsError"));
         }
 
@@ -201,7 +206,7 @@ namespace ZoomHelper
 
         private void AutopilotStopped()
         {
-            if (!SaveProfileOptions(false, profile.ScreenPulse))
+            if (!SaveProfileOptions(next => next.Autopilot = false))
                 profile.Autopilot = false;
         }
 
@@ -339,7 +344,7 @@ namespace ZoomHelper
             activeProfile = name;
             profile = settings;
             ApplyLanguage(name == null ? "en" : settings.Language);
-            zoomMonitor.ChangeProfile(name != null, settings.Autopilot == true);
+            zoomMonitor.ChangeProfile(name == null ? null : settings);
             body.Visibility = Visibility.Visible;
             ApplyWindowSize();
             results.SelectedIndex = -1;
@@ -362,7 +367,8 @@ namespace ZoomHelper
             {
                 Language = profile.Language,
                 Autopilot = profile.Autopilot,
-                ScreenPulse = profile.ScreenPulse
+                ScreenPulse = profile.ScreenPulse,
+                PollIntervalSeconds = profile.PollIntervalSeconds
             };
         }
 

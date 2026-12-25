@@ -50,8 +50,8 @@ namespace ZoomHelper
 
     internal static class PhoneSuffix
     {
-        internal const int MinimumVisibleLength = 3;
-        private const int ContactLength = 4;
+        internal const int MinimumLength = 3;
+        private const int MaximumLength = 4;
 
         internal static bool IsDigit(char value)
         {
@@ -60,7 +60,7 @@ namespace ZoomHelper
 
         internal static bool IsValid(string value)
         {
-            if (value == null || value.Length != ContactLength)
+            if (value == null || value.Length < MinimumLength || value.Length > MaximumLength)
                 return false;
             foreach (char digit in value)
                 if (!IsDigit(digit))
@@ -71,9 +71,9 @@ namespace ZoomHelper
         internal static string ReadVisible(string value)
         {
             int start = value.Length;
-            while (start > 0 && value.Length - start < ContactLength && IsDigit(value[start - 1]))
+            while (start > 0 && value.Length - start < MaximumLength && IsDigit(value[start - 1]))
                 start--;
-            return value.Length - start >= MinimumVisibleLength ? value.Substring(start) : null;
+            return value.Length - start >= MinimumLength ? value.Substring(start) : null;
         }
 
         internal static bool AreCompatible(string first, string second)

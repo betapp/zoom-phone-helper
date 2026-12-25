@@ -182,6 +182,9 @@ namespace ZoomHelper
         internal static Version FileVersion(string path)
         {
             var file = FileVersionInfo.GetVersionInfo(path);
+            // Windows pads a three-part file version with a zero revision.
+            if (file.FilePrivatePart == 0)
+                return new Version(file.FileMajorPart, file.FileMinorPart, file.FileBuildPart);
             return new Version(file.FileMajorPart, file.FileMinorPart, file.FileBuildPart, file.FilePrivatePart);
         }
 
@@ -211,9 +214,12 @@ namespace ZoomHelper
         private static bool TryReadTag(string tag, out Version version)
         {
             version = null;
-            return !string.IsNullOrEmpty(tag) && tag[0] == 'v' &&
-                Version.TryParse(tag.Substring(1), out version) && version.Revision >= 0 &&
-                tag == "v" + version;
+            if (string.IsNullOrEmpty(tag) || tag[0] != 'v' ||
+                !Version.TryParse(tag.Substring(1), out version) || tag != "v" + version)
+                return false;
+            if (version.Revision == 0)
+                version = new Version(version.Major, version.Minor, version.Build);
+            return version.Build >= 0 && version.Revision < 0;
         }
 
         [DataContract]

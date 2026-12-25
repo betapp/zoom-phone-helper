@@ -75,7 +75,7 @@ namespace ZoomHelper
                         .Where(contact => PhoneSuffix.AreCompatible(contact.Suffix, group.Key)).ToList()
                 }).ToList();
 
-            // A shorter visible suffix can make otherwise separate rows compete for one contact.
+            // A three-digit suffix in Zoom or the directory can make two rows compete for one contact.
             var competingContacts = new HashSet<Guid>(groups.SelectMany(group => group.Candidates)
                 .GroupBy(contact => contact.Id).Where(group => group.Skip(1).Any()).Select(group => group.Key));
             return groups.Select(group => new ZoomContactMatch(group.Suffix, group.Candidates, group.Participants,
@@ -85,7 +85,7 @@ namespace ZoomHelper
         private static int LastThree(string digits)
         {
             int value = 0;
-            for (int i = digits.Length - PhoneSuffix.MinimumVisibleLength; i < digits.Length; i++)
+            for (int i = digits.Length - PhoneSuffix.MinimumLength; i < digits.Length; i++)
                 value = value * 10 + (digits[i] - '0');
             return value;
         }

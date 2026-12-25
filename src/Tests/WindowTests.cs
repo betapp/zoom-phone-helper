@@ -19,9 +19,10 @@ namespace ZoomHelper.Tests
             TestRunner.Run("Copy uses the clicked or selected contact's full name and handles a busy clipboard", CopyContactName);
             TestRunner.Run("First launch shows profile creation and writes nothing before save", FirstLaunch);
             TestRunner.Run("Profile picker opens in English and applies each profile's options", ProfileSwitch);
+            TestRunner.Run("The interval slider previews ten-second steps and saves only the current profile", PollInterval);
             TestRunner.Run("Each embedded catalog supplies labels and format placeholders", Languages);
             TestRunner.Run("Help opens from the menu and F1, and About shows the developer handle", HelpMenu);
-            TestRunner.RunWindow("Contact editor requires four digits when creating and editing", FourDigitEditor);
+            TestRunner.RunWindow("Contact editor accepts three or four digits when creating and editing", ContactSuffixEditor);
             TestRunner.RunWindow("A mocked Zoom dialog reveals a complete number in the selected conflict", ReadConflictNumber);
         }
 
@@ -258,6 +259,95 @@ namespace ZoomHelper.Tests
             }
         }
 
+        private static void PollInterval()
+        {
+            using (var folder = new TestFolder())
+            {
+                var store = new ContactStore(folder.Path);
+                store.Create("Alpha", new ProfileSettings { Language = "en" });
+                store.Create("Zulu", new ProfileSettings { Language = "de", PollIntervalSeconds = 17 });
+                var main = new DirectoryWindow(store);
+                Window window = main.Window;
+                try
+                {
+                    TestRunner.ShowHidden(window);
+                    main.Start(folder.Path);
+                    var menu = ((Button)window.FindName("AppMenuButton")).ContextMenu;
+                    var option = menu.Items.OfType<MenuItem>().Single(item =>
+                        Equals(item.Header, Localize.Format("PollIntervalOption", 10)));
+                    Assert.True(!option.IsEnabled, "An interval requires an active profile.");
+                    Click((Button)Dialog(window).FindName("OpenProfile"));
+                    menu.RaiseEvent(new RoutedEventArgs(ContextMenu.OpenedEvent));
+                    Assert.True(option.IsEnabled, "The interval is editable with an active profile.");
+                    option.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+                    var editor = Dialog(window);
+                    window.UpdateLayout();
+                    var seconds = (Slider)editor.FindName("Seconds");
+                    var current = (TextBlock)editor.FindName("CurrentInterval");
+                    var track = (Track)seconds.Template.FindName("PART_Track", seconds);
+                    Assert.True(track.Thumb.ActualWidth > 0 && track.ActualWidth > track.Thumb.ActualWidth,
+                        "The slider has a draggable thumb and usable track.");
+                    Assert.Equal(10d, seconds.Minimum, "Minimum interval.");
+                    Assert.Equal(60d, seconds.Maximum, "Maximum interval.");
+                    Assert.True(seconds.IsSnapToTickEnabled && seconds.TickFrequency == 10, "Snap to ten-second steps.");
+                    Assert.Equal("10 s", current.Text, "Preview the default on opening.");
+                    foreach (int value in new[] { 20, 30, 40, 50, 60 })
+                    {
+                        Slider.IncreaseSmall.Execute(null, seconds);
+                        Assert.Equal(value + " s", current.Text, "An arrow step adds ten seconds.");
+                    }
+                    Slider.DecreaseLarge.Execute(null, seconds);
+                    Assert.Equal(50d, seconds.Value, "A page step also moves by ten seconds.");
+                    seconds.Value = 20;
+                    double travel = track.ActualWidth - track.Thumb.ActualWidth;
+                    track.Thumb.RaiseEvent(new DragDeltaEventArgs(travel / 3, 0) { RoutedEvent = Thumb.DragDeltaEvent });
+                    Assert.Equal(40d, seconds.Value, "Dragging a third of the range from 20 snaps to 40.");
+                    Assert.Equal("40 s", current.Text, "The preview follows the thumb.");
+                    track.Thumb.RaiseEvent(new DragDeltaEventArgs(travel, 0) { RoutedEvent = Thumb.DragDeltaEvent });
+                    window.UpdateLayout();
+                    Assert.Equal(60d, track.Value, "The thumb follows the selected interval.");
+                    Assert.Equal("60 s", current.Text, "Preview the upper bound.");
+                    Assert.Equal(10, store.Load("Alpha").PollIntervalSeconds, "Previewing leaves the saved value unchanged.");
+                    Click((Button)editor.FindName("Save"));
+                    Assert.Equal(60, store.Load("Alpha").PollIntervalSeconds, "Save the upper bound.");
+                    menu.RaiseEvent(new RoutedEventArgs(ContextMenu.OpenedEvent));
+                    Assert.Equal(Localize.Format("PollIntervalOption", 60), option.Header, "The menu displays the saved value.");
+                    option.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+                    editor = Dialog(window);
+                    seconds = (Slider)editor.FindName("Seconds");
+                    Assert.Equal(60d, seconds.Value, "Reopen at the saved value.");
+                    seconds.Value = 21;
+                    Assert.Equal(20d, seconds.Value, "Programmatic changes cannot leave the slider between ticks.");
+                    Click((Button)editor.FindName("Cancel"));
+                    Assert.Equal(60, store.Load("Alpha").PollIntervalSeconds, "Cancel leaves the saved value unchanged.");
+
+                    var profileButton = (Button)window.FindName("ProfileButton");
+                    Click(profileButton);
+                    var other = profileButton.ContextMenu.Items.OfType<MenuItem>().Single(item => Equals(item.Header, "Zulu"));
+                    other.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+                    profileButton.ContextMenu.IsOpen = false;
+                    menu.RaiseEvent(new RoutedEventArgs(ContextMenu.OpenedEvent));
+                    Assert.Equal("Prüfintervall · 20 s", option.Header, "Switching profiles restores the normalized interval and language.");
+                    option.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+                    editor = Dialog(window);
+                    seconds = (Slider)editor.FindName("Seconds");
+                    Assert.Equal(20d, seconds.Value, "The slider shows the current profile's interval.");
+                    seconds.Value = 10;
+                    Click((Button)editor.FindName("Save"));
+                    var pulse = menu.Items.OfType<MenuItem>().Single(item => Equals(item.Header, Localize.Get("ScreenPulseOption")));
+                    pulse.IsChecked = false;
+                    pulse.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+                    Assert.Equal(10, store.Load("Zulu").PollIntervalSeconds, "Changing another setting preserves the interval.");
+                    Assert.Equal(60, store.Load("Alpha").PollIntervalSeconds, "Other profiles keep their own interval.");
+                }
+                finally
+                {
+                    window.Close();
+                    Localize.SetLanguage("en", Application.Current.Resources);
+                }
+            }
+        }
+
         private static void Languages()
         {
             var resources = Application.Current.Resources;
@@ -281,7 +371,11 @@ namespace ZoomHelper.Tests
                     Assert.True(!string.IsNullOrWhiteSpace(Localize.Get("Help")) &&
                         Localize.Get("HelpAutopilotText").Contains("10") &&
                         !string.IsNullOrWhiteSpace(Localize.Get("HelpConflictsText")),
-                        "The help sections and ten-second check interval are available in the selected language.");
+                        "Help explains the ten-second default in the selected language.");
+                    Assert.True(Localize.Format("PollIntervalDefault", 10).Contains("10") &&
+                        Localize.Format("PollIntervalValue", 60).Contains("60") &&
+                        Localize.Format("PollIntervalOption", 30).Contains("30"),
+                        "The menu and editor show the active interval and limits in every language.");
                     Assert.True(Localize.Get("AboutDetails").Contains("@mullewapp"), "The developer handle is present.");
                     string count = Localize.Format("FilteredContactCount", 41, 52);
                     Assert.True(count.Contains("41") && count.Contains("52"), "Both count arguments are preserved.");
@@ -303,7 +397,7 @@ namespace ZoomHelper.Tests
                     main.Start(folder.Path);
                     Click((Button)Dialog(window).FindName("OpenProfile"));
                     var menu = ((Button)window.FindName("AppMenuButton")).ContextMenu;
-                    var expectedHeaders = new[] { "Pulse the participant list", "Check for updates", "Help", "About Zoom Phone Helper", "GitHub" };
+                    var expectedHeaders = new[] { "Pulse the participant list", "Check interval · 10 s", "Check for updates", "Help", "About Zoom Phone Helper", "GitHub" };
                     Assert.True(menu.Items.OfType<MenuItem>().Select(item => item.Header).SequenceEqual(expectedHeaders),
                         "The menu lists the app actions in order, followed by GitHub.");
                     var repository = (MenuItem)menu.Items[menu.Items.Count - 1];
@@ -327,7 +421,7 @@ namespace ZoomHelper.Tests
 
                     string guide = ((TextBlock)view.FindName("ZoomText")).Text;
                     Assert.True(guide.Contains("host or co-host") && guide.Contains("three or four"), "Help explains permissions and visible digits.");
-                    Assert.True(((TextBlock)view.FindName("AutopilotText")).Text.Contains("10 seconds"), "Help states the scan interval.");
+                    Assert.True(((TextBlock)view.FindName("AutopilotText")).Text.Contains("10 seconds"), "Help states the default interval.");
                     Assert.Equal("Assign ambiguous numbers to a contact manually.", ((TextBlock)view.FindName("ConflictsText")).Text,
                         "The conflict instructions use a single short sentence.");
                     Click((Button)view.FindName("CloseHelp"));
@@ -364,7 +458,7 @@ namespace ZoomHelper.Tests
             }
         }
 
-        private static void FourDigitEditor(Window window)
+        private static void ContactSuffixEditor(Window window)
         {
             var dialogs = new DialogHost(window);
             Contact saved = null;
@@ -372,24 +466,31 @@ namespace ZoomHelper.Tests
             var view = Dialog(window);
             var digits = (TextBox)view.FindName("Suffix");
             ((TextBox)view.FindName("ContactName")).Text = "Ada Zimmer";
-            digits.Text = "007";
+            digits.Text = "07";
             Click((Button)view.FindName("Save"));
             Assert.True(saved == null && ((TextBlock)view.FindName("Validation")).Visibility == Visibility.Visible,
-                "New contacts require four digits.");
+                "Two digits must not create a contact.");
 
-            digits.Text = "0007";
+            digits.Text = "007";
             Click((Button)view.FindName("Save"));
-            Assert.Equal("0007", saved.Suffix, "A new zero-prefixed suffix is stored as a string.");
+            Assert.Equal("007", saved.Suffix, "A new three-digit suffix retains its leading zeroes.");
 
             Contact existing = saved;
             ContactEditor.Show(dialogs, existing, contact => saved = contact);
             var edit = Dialog(window);
-            ((TextBox)edit.FindName("Suffix")).Text = "007";
+            var editDigits = (TextBox)edit.FindName("Suffix");
+            Assert.Equal("007", editDigits.Text, "Editing preserves a three-digit suffix.");
+            editDigits.Text = "12345";
             Click((Button)edit.FindName("Save"));
-            Assert.True(ReferenceEquals(existing, saved), "Editing also requires four digits.");
-            ((TextBox)edit.FindName("Suffix")).Text = "1234";
+            Assert.True(ReferenceEquals(existing, saved), "Five digits must not update a contact.");
+            editDigits.Text = "0007";
             Click((Button)edit.FindName("Save"));
-            Assert.Equal("1234", saved.Suffix, "A valid edit updates the number.");
+            Assert.Equal("0007", saved.Suffix, "A suffix can be extended to four digits.");
+            ContactEditor.Show(dialogs, saved, contact => saved = contact);
+            edit = Dialog(window);
+            ((TextBox)edit.FindName("Suffix")).Text = "123";
+            Click((Button)edit.FindName("Save"));
+            Assert.Equal("123", saved.Suffix, "A suffix can be shortened to three digits.");
             Assert.Equal(existing.Id, saved.Id, "An edit preserves the contact ID.");
         }
 

@@ -14,11 +14,12 @@ namespace ZoomHelper.Tests
     internal static class UpdateTests
     {
         private const string Project = Program.UpdatePageUrl;
-        private const string Tag = "v2.10.10.0";
+        private const string Tag = "v2.10.10";
 
         internal static void Run()
         {
             TestRunner.Run("Updates compare numeric versions and select the official EXE", LatestRelease);
+            TestRunner.Run("Release tags and Windows file metadata agree on three version components", ReleaseVersions);
             TestRunner.Run("Updates require exactly one Zoom Phone Helper executable", ReleaseAssetNames);
             TestRunner.RunWindow("The update notice and manual check open the release notes before installing", UpdateDialogEntryPoints);
             TestRunner.RunWindow("The update dialog keeps its release notes visible during download", DownloadProgress);
@@ -32,22 +33,45 @@ namespace ZoomHelper.Tests
         private static void LatestRelease()
         {
             string release = ReleaseDocument(Project, new string('a', 64));
-            var candidate = Read(release, new Version(2, 10, 9, 0)).Update;
-            Assert.Equal(new Version(2, 10, 10, 0), candidate.Version, "Compare 10 numerically with 9.");
+            var candidate = Read(release, new Version(2, 10, 9)).Update;
+            Assert.Equal(new Version(2, 10, 10), candidate.Version, "Compare 10 numerically with 9.");
             Assert.Equal(new string('a', 64), candidate.Digest, "Read the expected digest.");
             Assert.True(!candidate.IsImportant, "A routine patch appears inline.");
-            Assert.True(Read(release, new Version(2, 9, 0, 0)).Update.IsImportant, "A newer minor version is important.");
+            Assert.True(Read(release, new Version(2, 9, 0)).Update.IsImportant, "A newer minor version is important.");
             string urgent = release.Replace("{\"tag_name\"", "{\"body\":\"<!-- zoom-helper:important -->\",\"tag_name\"");
-            Assert.True(Read(urgent, new Version(2, 10, 9, 0)).Update.IsImportant, "The release can flag an urgent patch.");
+            Assert.True(Read(urgent, new Version(2, 10, 9)).Update.IsImportant, "The release can flag an urgent patch.");
             var latest = Read(urgent, candidate.Version);
             Assert.True(latest.Update == null, "Do not reinstall the same version.");
             Assert.True(latest.Notes.Contains("zoom-helper:important"), "Keep release notes even when the version is current.");
-            Assert.True(Read(release, new Version(2, 11, 0, 0)).Update == null, "Do not downgrade.");
+            Assert.True(Read(release, new Version(2, 11, 0)).Update == null, "Do not downgrade.");
+        }
+
+        private static void ReleaseVersions()
+        {
+            var installed = Program.AppVersion;
+            Assert.True(installed.Build >= 0 && installed.Revision == -1, "The app displays major.minor.patch.");
+            string path = Assembly.GetExecutingAssembly().Location;
+            Assert.Equal(installed, GitHubUpdate.FileVersion(path), "A zero Windows revision does not change the release version.");
+            string release = ReleaseDocument(Project, Digest(path));
+            string tag = "v" + installed;
+            var current = Read(release.Replace(Tag, tag), installed);
+            Assert.True(current.Update == null, "A three-part tag cannot reinstall the current file.");
+            Assert.True(Read(release.Replace(Tag, tag + ".0"), installed).Update == null,
+                "A zero-padded transition tag cannot reinstall the current file.");
+            var next = Read(release.Replace(Tag, tag), new Version(2, 13, 0)).Update;
+            Assert.True(next.IsImportant, "The new minor release opens the update dialog.");
+            GitHubUpdate.VerifyFile(path, next.Version, next.Digest);
+            var mismatch = new Version(installed.Major, installed.Minor, installed.Build + 1);
+            Assert.Throws<InvalidDataException>(() => GitHubUpdate.VerifyFile(path, mismatch, next.Digest),
+                "A valid digest cannot override a mismatched patch version.");
+            foreach (string invalid in new[] { "v2.14", "v2.14.0.1", "v2.014.0", "2.14.0", "v2.14.0-beta" })
+                Assert.Throws<InvalidDataException>(() => Read(release.Replace(Tag, invalid), installed),
+                    "Reject malformed version tags.");
         }
 
         private static void ReleaseAssetNames()
         {
-            var installed = new Version(2, 10, 9, 0);
+            var installed = new Version(2, 10, 9);
             string digest = new string('a', 64);
             string release = ReleaseDocument(Project, digest);
             string unexpected = release.Replace("Zoom-Phone-Helper.exe", "Zoom-Helper.exe");
@@ -64,7 +88,7 @@ namespace ZoomHelper.Tests
             var dialogContent = (ContentControl)window.FindName("DialogContent");
             string release = ReleaseDocument(Project, new string('a', 64));
             release = release.Replace("{\"tag_name\"", "{\"body\":\"### Changes\\n\\n- **Fixed** a bug.\",\"tag_name\"");
-            var candidate = Read(release, new Version(2, 10, 9, 0));
+            var candidate = Read(release, new Version(2, 10, 9));
             var prompt = new UpdatePrompt(window, dialogs, () => false, () => { },
                 () => { throw new InvalidOperationException("Startup must not install an update."); }, () => candidate);
 
@@ -94,7 +118,14 @@ namespace ZoomHelper.Tests
                 "The update check result uses the short dialog title.");
             dialogs.Close();
 
-            candidate = Read(release, new Version(2, 9, 0, 0));
+            prompt.ShowAbout();
+            var about = (FrameworkElement)dialogContent.Content;
+            Assert.Equal(Localize.Format("ReleaseNotesHeading", Program.AppVersion),
+                ((TextBlock)about.FindName("NotesHeading")).Text,
+                "A newer local build uses its embedded notes instead of the previous release's instructions.");
+            dialogs.Close();
+
+            candidate = Read(release, new Version(2, 9, 0));
             dialogs.Notify("Active dialog", "Complete the current action first.");
             object activeDialog = dialogContent.Content;
             TestRunner.Wait(prompt.Check(false));
@@ -125,7 +156,7 @@ namespace ZoomHelper.Tests
             var installation = new TaskCompletionSource<bool>();
             Action<string> showStatus = null;
             int installRequests = 0;
-            var version = new Version(2, 11, 0, 3);
+            var version = new Version(2, 11, 0);
             string downloading = Localize.Format("UpdateDownloading", version);
             ReleaseInfoDialog.Show(dialogs, Localize.Get("UpdateAvailableTitle"), "", version, "- New release",
                 status =>
@@ -188,7 +219,7 @@ namespace ZoomHelper.Tests
 
         private static void RejectUnexpectedRelease()
         {
-            var installed = new Version(2, 10, 9, 0);
+            var installed = new Version(2, 10, 9);
             string release = ReleaseDocument(Project, new string('a', 64));
             Assert.Throws<InvalidDataException>(() => Read(release.Replace("sha256:", ""), installed), "Require a SHA-256 digest.");
             Assert.Throws<InvalidDataException>(() => Read(ReleaseDocument("https://example.org", new string('a', 64)), installed),

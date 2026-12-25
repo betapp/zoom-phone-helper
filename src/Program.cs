@@ -12,9 +12,10 @@ using System.Windows.Markup;
 
 [assembly: System.Reflection.AssemblyTitle("Zoom Phone Helper")]
 [assembly: System.Reflection.AssemblyProduct("Zoom Phone Helper")]
-[assembly: System.Reflection.AssemblyDescription("Match Zoom dial-in participants by their last four available phone digits")]
-[assembly: System.Reflection.AssemblyVersion("2.13.0.0")]
-[assembly: System.Reflection.AssemblyFileVersion("2.13.0.0")]
+[assembly: System.Reflection.AssemblyDescription("Match Zoom dial-in participants by the last three or four digits of their phone numbers")]
+[assembly: System.Reflection.AssemblyVersion("2.14.0")]
+[assembly: System.Reflection.AssemblyFileVersion("2.14.0")]
+[assembly: System.Reflection.AssemblyInformationalVersion("2.14.0")]
 [assembly: System.Reflection.AssemblyCopyright("© 2026 @mullewapp")]
 
 
@@ -22,7 +23,7 @@ namespace ZoomHelper
 {
     internal static class Program
     {
-        internal static readonly Version AppVersion = typeof(Program).Assembly.GetName().Version;
+        internal static readonly Version AppVersion = Version.Parse(typeof(Program).Assembly.GetName().Version.ToString(3));
         internal const string UpdatePageUrl = "https://github.com/betapp/zoom-phone-helper";
         // Share the lock with earlier V2 builds.
         internal const string InstanceMutex = @"Local\ZoomPhoneHelperV2";

@@ -48,7 +48,7 @@ namespace ZoomHelper
                     digits++;
                 end++;
             }
-            if (digits < PhoneSuffix.MinimumVisibleLength)
+            if (digits < PhoneSuffix.MinimumLength)
                 return null;
 
             Match match = PhoneLabel.Match(label.Substring(0, end).Trim());

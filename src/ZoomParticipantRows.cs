@@ -122,6 +122,62 @@ namespace ZoomHelper
             }
         }
 
+        internal static void ScrollToTop(AutomationElement list, IntPtr meeting)
+        {
+            uint owner = ZoomWindows.ProcessId(meeting);
+            if (owner == 0 || list.Cached.ProcessId != owner)
+                return;
+
+            // The list can close or be replaced while a check or rename is in progress.
+            ZoomAccessibility.Attempt(() =>
+            {
+                if (list.Current.IsOffscreen || ZoomAccessibility.Identity(list.GetRuntimeId()) != ZoomAccessibility.Identity(list))
+                    return false;
+
+                object pattern;
+                if (list.TryGetCurrentPattern(ScrollPattern.Pattern, out pattern))
+                {
+                    var scroll = (ScrollPattern)pattern;
+                    if (scroll.Current.VerticallyScrollable && scroll.Current.VerticalScrollPercent != 0)
+                        scroll.SetScrollPercent(ScrollPattern.NoScroll, 0);
+                    return true;
+                }
+
+                var first = list.TryGetCurrentPattern(ItemContainerPattern.Pattern, out pattern)
+                    ? ((ItemContainerPattern)pattern).FindItemByProperty(null, null, null)
+                    : list.FindFirst(TreeScope.Descendants, RowCondition);
+                if (first == null)
+                    return false;
+                if (first.TryGetCurrentPattern(ScrollItemPattern.Pattern, out pattern))
+                {
+                    ((ScrollItemPattern)pattern).ScrollIntoView();
+                    return true;
+                }
+
+                // Zoom's selection-only list can reveal a row on focus without selecting it.
+                if (first.Current.ProcessId != owner || !first.Current.IsKeyboardFocusable)
+                    return false;
+                if (!first.Current.IsOffscreen && first.Current.BoundingRectangle.Top >= list.Current.BoundingRectangle.Top)
+                    return true;
+
+                IntPtr foreground = ZoomWindows.ForegroundWindow;
+                if (foreground == IntPtr.Zero || foreground != meeting && ZoomWindows.HasMeetingOwner(foreground, meeting))
+                    return false;
+                var previous = foreground == meeting ? null : AutomationElement.FocusedElement;
+                if (foreground != meeting && (previous == null || previous.Current.ProcessId != ZoomWindows.ProcessId(foreground)))
+                    return false;
+                if (ZoomWindows.ForegroundWindow != foreground)
+                    return false;
+                try { first.SetFocus(); }
+                finally
+                {
+                    if (previous != null && ZoomWindows.ForegroundWindow == meeting)
+                        previous.SetFocus();
+                }
+                return true;
+            });
+        }
+
         internal bool Add(AutomationElement element, string identity, string label)
         {
             if (string.IsNullOrEmpty(identity) || !identities.Add(identity))

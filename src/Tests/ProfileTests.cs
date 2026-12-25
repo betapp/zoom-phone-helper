@@ -28,10 +28,11 @@ namespace ZoomHelper.Tests
 
                 var contacts = new List<Contact>
                 {
-                    new Contact("1007", "Ada Zimmer"), new Contact("1007", "Zoe Adler"), new Contact("0007", "Eva Bauer")
+                    new Contact("1007", "Ada Zimmer"), new Contact("1007", "Zoe Adler"),
+                    new Contact("0007", "Eva Bauer"), new Contact("007", "Mia Sommer")
                 };
                 store.Save("Blue Team", new ProfileSettings(contacts, 700, 900) {
-                    Language = "es", Autopilot = true, ScreenPulse = false
+                    Language = "es", Autopilot = true, ScreenPulse = false, PollIntervalSeconds = 30
                 });
                 store.Rename("Blue Team", "Night Team");
                 store = new ContactStore(folder.Path);
@@ -39,11 +40,12 @@ namespace ZoomHelper.Tests
                 Assert.Equal("es", reopened.Language, "Language belongs to the profile.");
                 Assert.Equal((bool?)true, reopened.Autopilot, "Autopilot persists.");
                 Assert.Equal((bool?)false, reopened.ScreenPulse, "Pulse persists independently.");
+                Assert.Equal(30, reopened.PollIntervalSeconds, "The interval survives saving, renaming and reopening a profile.");
                 Assert.Equal(700d, reopened.Width, "Window width persists.");
                 Assert.Equal(900d, reopened.Height, "Window height persists.");
-                Assert.Equal(3, reopened.Contacts.Count, "Duplicate suffixes survive serialization.");
-                Assert.Equal("0007", reopened.Contacts[2].Suffix, "Four-digit leading zeroes survive serialization.");
-                Assert.Equal(3, reopened.Contacts.Select(contact => contact.Id).Distinct().Count(), "Contacts receive distinct runtime IDs.");
+                Assert.Sequence(new[] { "1007", "1007", "0007", "007" }, reopened.Contacts.Select(contact => contact.Suffix),
+                    "Duplicate and mixed-length suffixes retain their leading zeroes.");
+                Assert.Equal(4, reopened.Contacts.Select(contact => contact.Id).Distinct().Count(), "Contacts receive distinct runtime IDs.");
                 Assert.Equal("Ada Zimmer", reopened.Contacts[0].Name, "Contact name survives serialization.");
                 Assert.Equal("de", store.Load("Other").Language, "Other profile keeps its language.");
                 Assert.Equal((bool?)null, store.Load("Other").Autopilot, "Other profile keeps its default options.");
@@ -62,16 +64,28 @@ namespace ZoomHelper.Tests
                 var store = new ContactStore(folder.Path);
                 Assert.Sequence(new[] { "Team" }, store.Profiles(), "Preserve the display name.");
                 Assert.Equal("Ada Zimmer", store.Load("Team").Contacts.Single().Name, "Read the current contact schema.");
+                Assert.Equal(10, store.Load("Team").PollIntervalSeconds, "A profile without the setting retains the previous interval.");
                 Assert.Equal(data, File.ReadAllText(path), "Listing and opening profiles are read-only.");
 
+                foreach (var interval in new Dictionary<int, int> {
+                    { int.MinValue, 10 }, { 0, 10 }, { 9, 10 }, { 14, 10 }, { 15, 20 },
+                    { 34, 30 }, { 45, 50 }, { 59, 60 }, { 61, 60 }, { int.MaxValue, 60 }
+                })
+                {
+                    File.WriteAllText(path, data.Insert(1, "\"pollIntervalSeconds\":" + interval.Key + ","));
+                    Assert.Equal(interval.Value, store.Load("Team").PollIntervalSeconds,
+                        "Stored intervals use the nearest ten-second step within the slider limits.");
+                }
+                File.WriteAllText(path, data);
+
                 var invalid = new ProfileSettings();
-                invalid.Contacts.Add(new Contact("007", "Ada Zimmer"));
+                invalid.Contacts.Add(new Contact("07", "Ada Zimmer"));
                 Assert.Throws<SerializationException>(() => store.Save("Team", invalid), "Reject an invalid contact before writing.");
                 Assert.Equal(data, File.ReadAllText(path), "A failed save preserves the current profile.");
 
-                string incomplete = data.Replace("0007", "007");
+                string incomplete = data.Replace("0007", "07");
                 File.WriteAllText(path, incomplete);
-                Assert.Throws<SerializationException>(() => store.Load("Team"), "Stored numbers require four digits.");
+                Assert.Throws<SerializationException>(() => store.Load("Team"), "Two digits are insufficient.");
                 Assert.Equal(incomplete, File.ReadAllText(path), "Invalid data must not be rewritten.");
             }
         }

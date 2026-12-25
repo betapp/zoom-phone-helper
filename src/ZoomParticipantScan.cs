@@ -49,6 +49,22 @@ namespace ZoomHelper
             return zoom.IsRunning() ? ZoomWindowPresence.Hidden : ZoomWindowPresence.NotRunning;
         }
 
+        // Only completed checks reset the viewport. The intermediate reads that verify a
+        // rename must leave the participant row and its open menu in place.
+        internal static ZoomParticipantScan ReadAndScrollToTop()
+        {
+            var scan = Read();
+            scan.ScrollToTop();
+            return scan;
+        }
+
+        internal void ScrollToTop()
+        {
+            foreach (var panel in panels)
+                foreach (var list in panel.Value)
+                    ZoomParticipantRows.ScrollToTop(list, panel.Key);
+        }
+
         internal static ZoomParticipantScan Read()
         {
             var scan = new ZoomParticipantScan();
@@ -139,6 +155,7 @@ namespace ZoomHelper
             cache.Add(AutomationElement.AutomationIdProperty);
             cache.Add(AutomationElement.ClassNameProperty);
             cache.Add(AutomationElement.RuntimeIdProperty);
+            cache.Add(AutomationElement.ProcessIdProperty);
             cache.Add(AutomationElement.IsOffscreenProperty);
             cache.Add(AutomationElement.BoundingRectangleProperty);
             return cache;

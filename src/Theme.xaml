@@ -83,6 +83,59 @@
         <Setter Property="BorderBrush" Value="#0B5CFF" />
         <Setter Property="Foreground" Value="#FFFFFF" />
     </Style>
+    <Style x:Key="IntervalTrackButton" TargetType="RepeatButton">
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="RepeatButton">
+                    <Grid Background="Transparent">
+                        <Border Height="5" CornerRadius="2.5" Background="{TemplateBinding Background}" />
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="IntervalSlider" TargetType="Slider">
+        <Setter Property="Height" Value="34" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Slider">
+                    <Grid Background="Transparent">
+                        <TickBar Placement="Bottom" VerticalAlignment="Bottom" Height="5" ReservedSpace="20"
+                                 IsHitTestVisible="False" Fill="{StaticResource Muted}" />
+                        <Border Height="5" CornerRadius="2.5" Background="{StaticResource Stroke}" />
+                        <Track x:Name="PART_Track">
+                            <Track.DecreaseRepeatButton>
+                                <RepeatButton Style="{StaticResource IntervalTrackButton}" Background="{StaticResource RenamedBlue}"
+                                              Command="{x:Static Slider.DecreaseLarge}" />
+                            </Track.DecreaseRepeatButton>
+                            <Track.IncreaseRepeatButton>
+                                <RepeatButton Style="{StaticResource IntervalTrackButton}" Background="Transparent"
+                                              Command="{x:Static Slider.IncreaseLarge}" />
+                            </Track.IncreaseRepeatButton>
+                            <Track.Thumb>
+                                <Thumb x:Name="Handle" Width="20" Height="20" Background="{StaticResource RenamedBlue}">
+                                    <Thumb.Template>
+                                        <ControlTemplate TargetType="Thumb">
+                                            <Ellipse Fill="{StaticResource Text}" Stroke="{TemplateBinding Background}" StrokeThickness="4" />
+                                        </ControlTemplate>
+                                    </Thumb.Template>
+                                </Thumb>
+                            </Track.Thumb>
+                        </Track>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="Handle" Property="Background" Value="{StaticResource FocusStroke}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <Style x:Key="AutopilotSwitch" TargetType="ToggleButton">
         <Setter Property="Height" Value="{StaticResource ActionButtonHeight}" />
         <Setter Property="Foreground" Value="{StaticResource Text}" />

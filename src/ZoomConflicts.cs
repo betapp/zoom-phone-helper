@@ -38,7 +38,7 @@ namespace ZoomHelper
             this.reportRename = reportRename;
             this.reportCount = reportCount;
             this.reportChecking = reportChecking;
-            this.read = read ?? ZoomParticipantScan.Read;
+            this.read = read ?? ZoomParticipantScan.ReadAndScrollToTop;
             this.readOpenDialogNumber = readOpenDialogNumber ?? ZoomParticipantRename.ReadOpenDialogNumber;
             view = Program.Load<Border>("ZoomConflicts.xaml");
             status = (TextBlock)view.FindName("ConflictStatus");

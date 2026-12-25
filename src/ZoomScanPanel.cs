@@ -20,6 +20,7 @@ namespace ZoomHelper
         private readonly Action<Contact, ZoomParticipant, ZoomRenameResult> reportRename;
         private readonly Action<bool> reportChecking;
         private readonly Action<ZoomParticipantScan, List<ZoomContactMatch>> reportScan;
+        private ZoomParticipantScan scan;
         private List<ZoomContactMatch> rows = new List<ZoomContactMatch>();
 
         internal ZoomScanPanel(DialogHost dialogs, string profile, List<Contact> contacts,
@@ -68,7 +69,7 @@ namespace ZoomHelper
             reportChecking(true);
             try
             {
-                ZoomParticipantScan scan = await Task.Run(() => ZoomParticipantScan.Read());
+                scan = await Task.Run(() => ZoomParticipantScan.ReadAndScrollToTop());
                 rows = ZoomContactMatch.Build(scan, contacts);
                 reportScan(scan, rows);
                 results.ItemsSource = rows;
@@ -138,6 +139,7 @@ namespace ZoomHelper
                     if (error != null)
                         break;
                 }
+                await Task.Run(() => scan.ScrollToTop());
                 status.Text = error == null ? Localize.Format("ConfirmedRenameCount", renamed) :
                     Localize.Format("ConfirmedRenameCountWithError", renamed);
             }

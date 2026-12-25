@@ -100,7 +100,8 @@ namespace ZoomHelper
                 Name = StoredName(name),
                 Language = settings.Language,
                 Autopilot = settings.Autopilot,
-                ScreenPulse = settings.ScreenPulse
+                ScreenPulse = settings.ScreenPulse,
+                PollIntervalSeconds = settings.PollIntervalSeconds
             };
             AtomicFile.Write(path, replace, stream => ProfileJson.WriteObject(stream, stored));
         }

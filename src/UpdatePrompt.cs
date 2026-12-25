@@ -159,7 +159,7 @@ namespace ZoomHelper
 
         internal void ShowAbout()
         {
-            bool hasReleaseNotes = latest != null && !string.IsNullOrWhiteSpace(latest.Notes);
+            bool hasReleaseNotes = latest != null && latest.Version >= Program.AppVersion && !string.IsNullOrWhiteSpace(latest.Notes);
             string summary = Localize.Format("VersionLabel", Program.AppVersion) + "\n\n" + Localize.Get("AboutDetails");
             ReleaseInfoDialog.Show(dialogs, Localize.Get("About"), summary,
                 hasReleaseNotes ? latest.Version : Program.AppVersion,

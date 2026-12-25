@@ -13,6 +13,7 @@ namespace ZoomHelper.Tests
             TestRunner.Run("Rename field rejects a different number with the same suffix", RenameField);
             TestRunner.Run("Unique, duplicate, partial and missing Zoom matches stay distinct", Matching);
             TestRunner.Run("Four visible digits disambiguate callers with the same last three", MixedSuffixes);
+            TestRunner.Run("A saved three-digit suffix requires a unique contact and caller", ThreeDigitContact);
             TestRunner.Run("A shorter caller can invalidate a previously unique rename target", RecheckMixedSuffixes);
             TestRunner.Run("A revealed number must belong uniquely to the selected Zoom participant", UniqueDialogNumber);
             TestRunner.Run("Conflict rows display the full Zoom text and notify when more digits are revealed", ConflictNumbers);
@@ -120,6 +121,27 @@ namespace ZoomHelper.Tests
             var state = new ZoomContactPresence();
             state.ApplyManualScan(contacts, ZoomContactMatch.Build(partial, contacts));
             Assert.Equal(ContactPresence.Pending, state.GetPresence(mia), "Presence uses the actual match even when suffix lengths differ.");
+        }
+
+        private static void ThreeDigitContact()
+        {
+            var contact = new Contact("007", "Ada Zimmer");
+            var scan = Scan(true, "+49 111 1007");
+            var unique = ZoomContactMatch.Build(scan, new[] { contact }).Single();
+            Assert.Equal(scan.Participants[0], unique.Target, "Three stored digits can identify a longer number.");
+            Assert.Equal(contact, ZoomContactMatch.Build(Scan(true, "49***007"), new[] { contact }).Single().Contact,
+                "A three-digit contact matches a masked number.");
+
+            var overlap = ZoomContactMatch.Build(scan, new[] { contact, new Contact("1007", "Mia Sommer") }).Single();
+            Assert.True(overlap.Target == null && overlap.ConflictKey == "MultipleContactMatches",
+                "Both compatible contacts must be considered before renaming.");
+
+            var later = Scan(true, "+49 111 1007", "+49 222 2007");
+            var matches = ZoomContactMatch.Build(later, new[] { contact });
+            Assert.True(matches.Count == 2 && matches.All(m => m.Target == null && m.ConflictKey == "MultiplePhoneMatches"),
+                "Two different numbers can compete for a three-digit contact.");
+            Assert.Equal(2, ZoomParticipantRename.FindCandidates(later, unique.Target, contact.Suffix).Count(),
+                "Rechecking before a rename must include new callers sharing the saved three digits.");
         }
 
         private static void RecheckMixedSuffixes()

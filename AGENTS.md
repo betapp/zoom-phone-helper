@@ -6,3 +6,4 @@ The portable Windows app lives in `src/`. It uses C#, WPF/XAML, and .NET Framewo
 - Use English identifiers and file names. Prefer simple code and reuse existing logic.
 - Put UI text in the five PO catalogs and keep `messages.pot` in sync. Use stable `msgctxt` keys with `Localize.Get` or `Localize.Format` in C# and `Loc.*` resources in XAML.
 - Reuse the styles and Zoom blue in `Theme.xaml`. Show dialogs inside the main window.
+- Use `MAJOR.MINOR.PATCH` for releases. New features increment the minor version and reset the patch to zero. Bugfix-only releases increment the patch. See `UPDATES.md` for the release procedure.

@@ -8,15 +8,15 @@ namespace ZoomHelper.Tests
     {
         internal static void Run()
         {
-            TestRunner.Run("Contacts require exactly four ASCII digits", PhoneSuffixes);
+            TestRunner.Run("Contacts accept three or four ASCII digits", PhoneSuffixes);
             TestRunner.Run("Contact search combines names and suffixes", Search);
             TestRunner.Run("Contacts are sorted by surname, full name, then suffix", Sort);
         }
 
         private static void PhoneSuffixes()
         {
-            Assert.True(PhoneSuffix.IsValid("0007"), "Four digits retain leading zeroes.");
-            string[] invalid = { null, "", "07", "007", "00007", "12X", " 07", "１２３" };
+            Assert.True(PhoneSuffix.IsValid("007") && PhoneSuffix.IsValid("0007"), "Both lengths accept leading zeroes.");
+            string[] invalid = { null, "", "07", "00007", "12X", " 07", "１２３" };
             Assert.True(invalid.All(value => !PhoneSuffix.IsValid(value)), "Invalid suffixes must be rejected.");
         }
 

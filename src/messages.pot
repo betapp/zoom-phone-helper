@@ -286,7 +286,7 @@ msgid "Enter a name on one line."
 msgstr ""
 
 msgctxt "EnterPhoneSuffix"
-msgid "Enter exactly four digits, for example 0007."
+msgid "Enter three or four digits, for example 007 or 0007."
 msgstr ""
 
 msgctxt "Error"
@@ -351,8 +351,8 @@ msgctxt "InvalidProfileName"
 msgid "The profile name is invalid."
 msgstr ""
 
-msgctxt "LastFourDigits"
-msgid "Last four digits of the phone number"
+msgctxt "ContactSuffixLabel"
+msgid "Last three or four digits"
 msgstr ""
 
 msgctxt "LoadContactsError"
@@ -674,6 +674,29 @@ msgctxt "ScreenPulseOption"
 msgid "Pulse the participant list"
 msgstr ""
 
+#, csharp-format
+msgctxt "PollIntervalOption"
+msgid "Check interval · {0} s"
+msgstr ""
+
+msgctxt "PollIntervalTitle"
+msgid "Check interval"
+msgstr ""
+
+msgctxt "PollIntervalLabel"
+msgid "Seconds between Zoom checks"
+msgstr ""
+
+#, csharp-format
+msgctxt "PollIntervalValue"
+msgid "{0} s"
+msgstr ""
+
+#, csharp-format
+msgctxt "PollIntervalDefault"
+msgid "{0} s (default)"
+msgstr ""
+
 msgctxt "SearchName"
 msgid "Search by name or number"
 msgstr ""
@@ -785,15 +808,15 @@ msgid "Profiles and contacts"
 msgstr ""
 
 msgctxt "HelpContactsText"
-msgid "Choose a profile at startup. Save the name and last four digits of each phone number. Search by name or digits. Click the copy icon next to a name or select a contact and press Ctrl+C."
+msgid "Choose a profile at startup. Save the name and the last three or four digits of each phone number. Search by name or digits. Click the copy icon next to a name or select a contact and press Ctrl+C."
 msgstr ""
 
 msgctxt "HelpZoomText"
-msgid "You need host or co-host permissions for this feature. Open the participant list in the Windows Zoom app. The helper matches the last three or four visible digits. Choose Rename to apply clear matches."
+msgid "You need host or co-host permissions for this feature. Open the participant list in the Windows Zoom app. The helper matches the last three or four visible digits. Choose Rename to apply clear matches. After every check, the helper scrolls the Zoom participant list back to the top, even when no one is renamed."
 msgstr ""
 
 msgctxt "HelpAutopilotText"
-msgid "Checks for new phone numbers every 10 seconds and applies clear matches automatically. The participant list or Zoom window briefly pulses blue. You can turn this off in the app menu."
+msgid "By default, Autopilot checks for new phone numbers every 10 seconds and renames clear matches. In the app menu, you can change the check interval for this profile and turn off the blue pulse around the participant list or Zoom window."
 msgstr ""
 
 msgctxt "HelpConflictsText"
@@ -901,7 +924,7 @@ msgid "Windows could not start the updater. Error {0}."
 msgstr ""
 
 msgctxt "EmbeddedReleaseNotes"
-msgid "### Zoom participants\n\n- The helper checks entries beyond the visible part of the list without scrolling. Automatic renaming requires a complete list and a unique match.\n- A caller without a matching contact no longer counts as a conflict.\n- Tests with a simulated meeting detected a late caller in row 101. We have yet to verify this in a live Zoom meeting.\n\n### Profiles\n\n- Profiles now require four digits per contact and the current file format. Back up older profiles before updating. Zoom can still show just three digits for matching."
+msgid "### Contacts\n\n- Save contacts with three or four trailing digits. Leading zeros are preserved.\n- Profiles containing three-digit entries open again. If several contacts or callers match, the helper waits for you to choose.\n\n### Zoom checks\n\n- Set the check interval for each profile in the app menu. The slider offers 10 to 60 seconds in 10-second steps. The default is 10 seconds.\n- After every check, the helper scrolls the Zoom participant list back to the top, even when no one is renamed."
 msgstr ""
 
 msgctxt "UpdateReleaseNotReachable"

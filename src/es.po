@@ -287,8 +287,8 @@ msgid "Enter a name on one line."
 msgstr "Introduce el nombre en una sola línea."
 
 msgctxt "EnterPhoneSuffix"
-msgid "Enter exactly four digits, for example 0007."
-msgstr "Introduce exactamente cuatro dígitos, por ejemplo 0007."
+msgid "Enter three or four digits, for example 007 or 0007."
+msgstr "Introduce tres o cuatro dígitos, por ejemplo 007 o 0007."
 
 msgctxt "Error"
 msgid "Error"
@@ -352,9 +352,9 @@ msgctxt "InvalidProfileName"
 msgid "The profile name is invalid."
 msgstr "El nombre del perfil no es válido."
 
-msgctxt "LastFourDigits"
-msgid "Last four digits of the phone number"
-msgstr "Últimos cuatro dígitos del número de teléfono"
+msgctxt "ContactSuffixLabel"
+msgid "Last three or four digits"
+msgstr "Últimos tres o cuatro dígitos"
 
 msgctxt "LoadContactsError"
 msgid "Could not load contacts"
@@ -675,6 +675,29 @@ msgctxt "ScreenPulseOption"
 msgid "Pulse the participant list"
 msgstr "Resaltar la lista de participantes con pulsos"
 
+#, csharp-format
+msgctxt "PollIntervalOption"
+msgid "Check interval · {0} s"
+msgstr "Intervalo de revisión · {0} s"
+
+msgctxt "PollIntervalTitle"
+msgid "Check interval"
+msgstr "Intervalo de revisión"
+
+msgctxt "PollIntervalLabel"
+msgid "Seconds between Zoom checks"
+msgstr "Segundos entre revisiones de Zoom"
+
+#, csharp-format
+msgctxt "PollIntervalValue"
+msgid "{0} s"
+msgstr "{0} s"
+
+#, csharp-format
+msgctxt "PollIntervalDefault"
+msgid "{0} s (default)"
+msgstr "{0} s (por defecto)"
+
 msgctxt "SearchName"
 msgid "Search by name or number"
 msgstr "Buscar por nombre o número"
@@ -786,16 +809,16 @@ msgid "Profiles and contacts"
 msgstr "Perfiles y contactos"
 
 msgctxt "HelpContactsText"
-msgid "Choose a profile at startup. Save the name and last four digits of each phone number. Search by name or digits. Click the copy icon next to a name or select a contact and press Ctrl+C."
-msgstr "Elige un perfil al iniciar. Guarda el nombre y los cuatro últimos dígitos de cada número. Busca por nombre o por dígitos. Haz clic en el icono de copiar junto al nombre o selecciona un contacto y pulsa Ctrl+C."
+msgid "Choose a profile at startup. Save the name and the last three or four digits of each phone number. Search by name or digits. Click the copy icon next to a name or select a contact and press Ctrl+C."
+msgstr "Elige un perfil al iniciar. Guarda el nombre y los tres o cuatro últimos dígitos de cada número. Busca por nombre o por dígitos. Haz clic en el icono de copiar junto al nombre o selecciona un contacto y pulsa Ctrl+C."
 
 msgctxt "HelpZoomText"
-msgid "You need host or co-host permissions for this feature. Open the participant list in the Windows Zoom app. The helper matches the last three or four visible digits. Choose Rename to apply clear matches."
-msgstr "Necesitas permisos de anfitrión o coanfitrión para esta función. Abre la lista de participantes en Zoom para Windows. La aplicación compara los tres o cuatro últimos dígitos visibles. Elige «Cambiar nombre» para aplicar las coincidencias claras."
+msgid "You need host or co-host permissions for this feature. Open the participant list in the Windows Zoom app. The helper matches the last three or four visible digits. Choose Rename to apply clear matches. After every check, the helper scrolls the Zoom participant list back to the top, even when no one is renamed."
+msgstr "Necesitas permisos de anfitrión o coanfitrión para esta función. Abre la lista de participantes en Zoom para Windows. La aplicación compara los tres o cuatro últimos dígitos visibles. Elige «Cambiar nombre» para aplicar las coincidencias claras. Tras cada comprobación, la lista de participantes de Zoom vuelve al principio, aunque no se haya cambiado ningún nombre."
 
 msgctxt "HelpAutopilotText"
-msgid "Checks for new phone numbers every 10 seconds and applies clear matches automatically. The participant list or Zoom window briefly pulses blue. You can turn this off in the app menu."
-msgstr "Busca nuevos números de teléfono cada 10 segundos y aplica las coincidencias claras automáticamente. El borde de la lista de participantes o de la ventana de Zoom se ilumina brevemente en azul. Puedes desactivarlo en el menú."
+msgid "By default, Autopilot checks for new phone numbers every 10 seconds and renames clear matches. In the app menu, you can change the check interval for this profile and turn off the blue pulse around the participant list or Zoom window."
+msgstr "Por defecto, el piloto automático busca números nuevos cada 10 segundos y cambia los nombres cuando hay una coincidencia clara. En el menú puedes ajustar el intervalo de revisión para este perfil y desactivar el destello azul del borde de la lista de participantes o de la ventana de Zoom."
 
 msgctxt "HelpConflictsText"
 msgid "Assign ambiguous numbers to a contact manually."
@@ -902,8 +925,8 @@ msgid "Windows could not start the updater. Error {0}."
 msgstr "Windows no pudo iniciar el actualizador. Error {0}."
 
 msgctxt "EmbeddedReleaseNotes"
-msgid "### Zoom participants\n\n- The helper checks entries beyond the visible part of the list without scrolling. Automatic renaming requires a complete list and a unique match.\n- A caller without a matching contact no longer counts as a conflict.\n- Tests with a simulated meeting detected a late caller in row 101. We have yet to verify this in a live Zoom meeting.\n\n### Profiles\n\n- Profiles now require four digits per contact and the current file format. Back up older profiles before updating. Zoom can still show just three digits for matching."
-msgstr "### Participantes de Zoom\n\n- La aplicación comprueba también las entradas fuera del área visible sin desplazar la lista. Solo cambia nombres automáticamente si la lista está completa y la coincidencia es única.\n- Una llamada sin contacto coincidente ya no cuenta como conflicto.\n- En el simulador se detectó una llamada tardía en la fila 101. Falta comprobarlo en una reunión real de Zoom.\n\n### Perfiles\n\n- Los perfiles requieren el formato actual y los cuatro últimos dígitos de cada contacto. Haz una copia de seguridad de los perfiles antiguos antes de actualizar. Si Zoom muestra solo tres dígitos, se pueden seguir usando para identificar al contacto."
+msgid "### Contacts\n\n- Save contacts with three or four trailing digits. Leading zeros are preserved.\n- Profiles containing three-digit entries open again. If several contacts or callers match, the helper waits for you to choose.\n\n### Zoom checks\n\n- Set the check interval for each profile in the app menu. The slider offers 10 to 60 seconds in 10-second steps. The default is 10 seconds.\n- After every check, the helper scrolls the Zoom participant list back to the top, even when no one is renamed."
+msgstr "### Contactos\n\n- Puedes guardar contactos con los tres o cuatro últimos dígitos. Se conservan los ceros iniciales.\n- Vuelven a abrirse los perfiles con entradas de tres dígitos. Si coinciden varios contactos o llamadas, la asignación queda en tus manos.\n\n### Revisiones de Zoom\n\n- En el menú puedes ajustar el intervalo de revisión de cada perfil con el control deslizante de 10 a 60 segundos en pasos de 10 segundos. El valor predeterminado es de 10 segundos.\n- Tras cada comprobación, la lista de participantes de Zoom vuelve al principio, aunque no se haya cambiado ningún nombre."
 
 msgctxt "UpdateReleaseNotReachable"
 msgid "GitHub could not deliver the release (HTTP 404). Automatic updates need a publicly accessible release."

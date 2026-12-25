@@ -13,18 +13,22 @@ namespace ZoomHelper
     {
         private readonly ContextMenu menu;
         private readonly DialogHost dialogs;
+        private readonly Func<ProfileSettings> getProfile;
         private readonly MenuItem help = new MenuItem { InputGestureText = "F1" };
         private readonly MenuItem about = new MenuItem();
         private readonly MenuItem updates = new MenuItem();
         private readonly MenuItem pulse = new MenuItem { IsCheckable = true };
+        private readonly MenuItem interval = new MenuItem();
         private readonly MenuItem repository = new MenuItem { ToolTip = Program.UpdatePageUrl };
 
         internal AppMenu(Button button, DialogHost dialogs, Func<Task> checkForUpdates, Action showAbout,
-            Func<bool> hasProfile, Func<bool> screenPulseEnabled, Action<bool> setScreenPulse)
+            Func<ProfileSettings> getProfile, Action<bool> setScreenPulse, Action<int> setPollInterval)
         {
             this.dialogs = dialogs;
+            this.getProfile = getProfile;
             menu = button.ContextMenu;
             menu.Items.Add(pulse);
+            menu.Items.Add(interval);
             menu.Items.Add(updates);
             menu.Items.Add(help);
             menu.Items.Add(about);
@@ -43,13 +47,15 @@ namespace ZoomHelper
             help.Click += delegate { ShowHelp(); };
             about.Click += delegate { showAbout(); };
             updates.Click += async delegate { await checkForUpdates(); };
-            pulse.Click += delegate { if (hasProfile()) setScreenPulse(pulse.IsChecked); };
-            repository.Click += delegate { OpenRepository(); };
-            menu.Opened += delegate
+            pulse.Click += delegate { if (getProfile() != null) setScreenPulse(pulse.IsChecked); };
+            interval.Click += delegate
             {
-                pulse.IsEnabled = hasProfile();
-                pulse.IsChecked = pulse.IsEnabled && screenPulseEnabled();
+                var profile = getProfile();
+                if (profile != null)
+                    PollIntervalEditor.Show(dialogs, profile.PollIntervalSeconds, setPollInterval);
             };
+            repository.Click += delegate { OpenRepository(); };
+            menu.Opened += delegate { RefreshOptions(); };
             button.Click += delegate
             {
                 menu.PlacementTarget = button;
@@ -60,6 +66,15 @@ namespace ZoomHelper
 
         internal bool IsOpen { get { return menu.IsOpen; } }
 
+        private void RefreshOptions()
+        {
+            var profile = getProfile();
+            pulse.IsEnabled = interval.IsEnabled = profile != null;
+            pulse.IsChecked = profile != null && profile.ScreenPulse != false;
+            interval.Header = Localize.Format("PollIntervalOption",
+                profile == null ? ProfileSettings.DefaultPollIntervalSeconds : profile.PollIntervalSeconds);
+        }
+
         internal void RefreshLanguage()
         {
             help.Header = Localize.Get("Help");
@@ -67,6 +82,7 @@ namespace ZoomHelper
             updates.Header = Localize.Get("CheckUpdates");
             pulse.Header = Localize.Get("ScreenPulseOption");
             repository.Header = Localize.Get("Repository");
+            RefreshOptions();
         }
 
         private void OpenRepository()

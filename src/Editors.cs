@@ -109,6 +109,37 @@ namespace ZoomHelper
         }
     }
 
+    internal static class PollIntervalEditor
+    {
+        internal static void Show(DialogHost dialogs, int seconds, Action<int> save)
+        {
+            var dialog = Program.Load<Border>("PollIntervalDialog.xaml");
+            var slider = (Slider)dialog.FindName("Seconds");
+            slider.Minimum = ProfileSettings.MinimumPollIntervalSeconds;
+            slider.Maximum = ProfileSettings.MaximumPollIntervalSeconds;
+            slider.TickFrequency = slider.SmallChange = slider.LargeChange = ProfileSettings.PollIntervalStepSeconds;
+            slider.Value = seconds;
+            ((TextBlock)dialog.FindName("MinimumInterval")).Text = Localize.Format("PollIntervalDefault", slider.Minimum);
+            ((TextBlock)dialog.FindName("MaximumInterval")).Text = Localize.Format("PollIntervalValue", slider.Maximum);
+            var current = (TextBlock)dialog.FindName("CurrentInterval");
+            current.Text = Localize.Format("PollIntervalValue", seconds);
+            slider.ValueChanged += delegate
+            {
+                seconds = ProfileSettings.NormalizePollInterval((int)slider.Value);
+                if (slider.Value != seconds)
+                    slider.Value = seconds;
+                current.Text = Localize.Format("PollIntervalValue", seconds);
+            };
+            ((Button)dialog.FindName("Cancel")).Click += delegate { dialogs.Close(); };
+            ((Button)dialog.FindName("Save")).Click += delegate
+            {
+                dialogs.Close();
+                save(seconds);
+            };
+            dialogs.Show(dialog, slider);
+        }
+    }
+
     internal static class ContactEditor
     {
         internal static void Show(DialogHost dialogs, Contact existing, Action<Contact> saved)

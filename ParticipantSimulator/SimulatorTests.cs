@@ -22,6 +22,7 @@ namespace ZoomHelper
                     DirectList();
                     DismissOnInvoke();
                     LongList(false);
+                    ScrollAfterCheck(false);
                     Changes();
                     OpenDialog();
                     if (args.Contains("--input"))
@@ -33,6 +34,7 @@ namespace ZoomHelper
                 Run("--english --item-container", delegate
                 {
                     LongList(true);
+                    ScrollAfterCheck(true);
                     if (args.Contains("--input")) LateInput(true);
                 });
                 Console.WriteLine("{0} simulator checks passed.", passed);
@@ -174,6 +176,31 @@ namespace ZoomHelper
             Pass("Scroll preserves the row identity and a late duplicate blocks assignment");
         }
 
+        private static void ScrollAfterCheck(bool container)
+        {
+            Reset(true);
+            Click("Leave");
+            Click("Long");
+            var list = Find(AutomationElement.ControlTypeProperty, ControlType.List);
+            var selection = (SelectionPattern)list.GetCurrentPattern(SelectionPattern.Pattern);
+            Func<bool> atTop = () => container
+                ? ((ScrollPattern)list.GetCurrentPattern(ScrollPattern.Pattern)).Current.VerticalScrollPercent == 0
+                : !TreeWalker.RawViewWalker.GetFirstChild(list).Current.IsOffscreen;
+            for (int i = 0; i < 2; i++)
+            {
+                if (i == 1) Click("Partial");
+                Click("Jump");
+                Until("list scrolled away from the top", () => atTop() ? null : list);
+                var scan = ZoomParticipantScan.ReadAndScrollToTop();
+                Require(scan.HasParticipantList && scan.Participants.Count == 0 && scan.AllowsRename == (i == 0),
+                    "Expected no phone participants, first with a complete list, then an incomplete one.");
+                Until("first row visible after the check", () => atTop() ? list : null);
+                Require(selection.Current.GetSelection().Length == 0, "Resetting the viewport must not select a participant.");
+            }
+            Pass((container ? "ItemContainer" : "Direct") +
+                " returns to the first row after every check, including incomplete lists with no callers");
+        }
+
         private static bool OutsideViewport(ZoomParticipant caller, bool container)
         {
             // WPF can withhold IsOffscreen until a virtual item is realized. Do not realize it to test visibility.
@@ -265,6 +292,15 @@ namespace ZoomHelper
             Open(caller);
             VerifyRename(caller, ZoomParticipantRename.ApplyOpenDialog(caller, Contact));
             Pass("Verified rename through an open dialog and ValuePattern");
+
+            caller = Reset();
+            var shortContact = new Contact("025", Contact.Name);
+            var match = ZoomContactMatch.Build(ZoomParticipantScan.Read(), new[] { shortContact }).Single();
+            Require(match.Target != null && match.Target.Identity == caller.Identity && match.Contact == shortContact,
+                "A stored 025 must match the unique caller ending in 9025.");
+            Open(match.Target);
+            VerifyRename(caller, ZoomParticipantRename.ApplyOpenDialog(match.Target, match.Contact));
+            Pass("A stored three-digit suffix matches and renames a caller with a full number");
         }
 
         private static void VerifyRename(ZoomParticipant caller, ZoomRenameResult result)

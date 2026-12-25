@@ -54,7 +54,7 @@ namespace ZoomHelper
             status = (TextBlock)window.FindName("ZoomStatus");
             checkIndicator = (FrameworkElement)window.FindName("ZoomCheckIndicator");
             log = new ZoomLog(window);
-            timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(10) };
+            timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(ProfileSettings.DefaultPollIntervalSeconds) };
             timer.Tick += async delegate { await CheckAsync(); };
             window.Closed += delegate
             {
@@ -63,22 +63,30 @@ namespace ZoomHelper
             };
         }
 
-        internal void ChangeProfile(bool hasProfile, bool autopilot)
+        internal int PollIntervalSeconds
         {
+            get { return (int)timer.Interval.TotalSeconds; }
+            set { timer.Interval = TimeSpan.FromSeconds(ProfileSettings.NormalizePollInterval(value)); }
+        }
+
+        internal void ChangeProfile(ProfileSettings profile)
+        {
+            timer.Stop();
             generation++;
-            enabled = hasProfile && autopilot;
+            enabled = profile != null && profile.Autopilot == true;
             windowPresence = ZoomWindowPresence.NotRunning;
             failureCount = 0;
             stoppedAfterErrors = false;
             contactPresence.Reset();
             reportedConflicts.Clear();
             ConflictCount = 0;
-            ShowInitialStatus(hasProfile);
+            ShowInitialStatus(profile != null);
             RefreshCheckIndicator();
-            if (hasProfile)
+            if (profile != null)
+            {
+                PollIntervalSeconds = profile.PollIntervalSeconds;
                 timer.Start();
-            else
-                timer.Stop();
+            }
         }
 
         internal void RefreshLanguage(bool hasProfile)
@@ -267,7 +275,10 @@ namespace ZoomHelper
             if (pending.Count == 0)
             {
                 if (scan.HasParticipantList)
+                {
                     failureCount = 0;
+                    await Task.Run(() => scan.ScrollToTop());
+                }
                 return;
             }
 
@@ -276,7 +287,7 @@ namespace ZoomHelper
             foreach (ZoomContactMatch match in pending.OrderBy(item => item.Target.IsOffscreen))
             {
                 if (!IsCurrentScan(scanGeneration, contacts))
-                    return;
+                    break;
 
                 status.Text = Localize.Format("RenamingContact", match.Contact.Name);
                 ZoomRenameResult result = await Task.Run(() => rename(match.Target, match.Contact));
@@ -284,7 +295,7 @@ namespace ZoomHelper
                 if (!enabled)
                 {
                     status.Text = IdleStatus(scan.Status);
-                    return;
+                    break;
                 }
                 if (result.Deferred)
                 {
@@ -295,12 +306,13 @@ namespace ZoomHelper
                 if (result.Error != null)
                 {
                     HandleFailure(scan.Status);
-                    return;
+                    break;
                 }
 
                 failureCount = 0;
                 status.Text = scannedStatus;
             }
+            await Task.Run(() => scan.ScrollToTop());
         }
 
         private bool UpdateAutopilotWindow(ZoomWindowPresence latestPresence)

@@ -101,8 +101,7 @@ namespace ZoomHelper
                 return new ZoomRenameResult(Localize.Get("RenamePartialList"));
             if (contactSuffix != null && !PhoneSuffix.AreCompatible(contactSuffix, selected.Suffix))
                 return new ZoomRenameResult(Localize.Get("RenameTargetChanged"));
-            string comparisonSuffix = contactSuffix == null ? null : selected.Suffix;
-            ZoomParticipant target = FindTarget(before, selected, comparisonSuffix);
+            ZoomParticipant target = FindTarget(before, selected, contactSuffix);
             if (target == null)
                 return new ZoomRenameResult(Localize.Get("RenameTargetChanged"));
 
@@ -113,7 +112,7 @@ namespace ZoomHelper
                 {
                     scroll.ScrollIntoView();
                     before = ZoomParticipantScan.Read();
-                    target = FindTarget(before, selected, comparisonSuffix);
+                    target = FindTarget(before, selected, contactSuffix);
                     if (target == null)
                         return new ZoomRenameResult(Localize.Get("RenameTargetChanged"));
                 }
@@ -121,7 +120,7 @@ namespace ZoomHelper
 
             var scope = new ZoomRenameWindows(target);
             ZoomRenameDialog dialog;
-            var openError = OpenRenameDialog(scope, useOpenDialog, comparisonSuffix, ref step, out dialog);
+            var openError = OpenRenameDialog(scope, useOpenDialog, contactSuffix, ref step, out dialog);
             if (openError != null)
                 return openError;
 
@@ -201,7 +200,7 @@ namespace ZoomHelper
             return typed || checkLabel ? WaitFor(check, DialogWaitMilliseconds) : null;
         }
 
-        private static ZoomRenameResult OpenRenameDialog(ZoomRenameWindows scope, bool useOpenDialog, string comparisonSuffix,
+        private static ZoomRenameResult OpenRenameDialog(ZoomRenameWindows scope, bool useOpenDialog, string contactSuffix,
             ref string step, out ZoomRenameDialog dialog)
         {
             if (useOpenDialog)
@@ -220,7 +219,7 @@ namespace ZoomHelper
             ZoomParticipant target = scope.Target;
             Func<ZoomActionControl> findMore = () =>
             {
-                ZoomParticipant fresh = FindTarget(ZoomParticipantScan.Read(), target, comparisonSuffix);
+                ZoomParticipant fresh = FindTarget(ZoomParticipantScan.Read(), target, contactSuffix);
                 return fresh == null ? null : ZoomRenameWindows.FindMore(fresh);
             };
             ZoomActionControl more = null;
@@ -297,19 +296,23 @@ namespace ZoomHelper
             return entered ? dialog : null;
         }
 
-        private static ZoomParticipant FindTarget(ZoomParticipantScan scan, ZoomParticipant selected, string comparisonSuffix)
+        private static ZoomParticipant FindTarget(ZoomParticipantScan scan, ZoomParticipant selected, string contactSuffix)
         {
             if (!scan.AllowsRename)
                 return null;
-            var match = ZoomAccessibility.Unique(FindCandidates(scan, selected, comparisonSuffix));
+            var match = ZoomAccessibility.Unique(FindCandidates(scan, selected, contactSuffix));
             return match != null && selected.IsSame(match) &&
                 (selected.Identity == null || selected.Identity == match.Identity) ? match : null;
         }
 
-        internal static IEnumerable<ZoomParticipant> FindCandidates(ZoomParticipantScan scan, ZoomParticipant selected, string comparisonSuffix)
+        internal static IEnumerable<ZoomParticipant> FindCandidates(ZoomParticipantScan scan, ZoomParticipant selected, string contactSuffix)
         {
-            return scan.Participants.Where(row => comparisonSuffix == null ? row.Phone == selected.Phone :
-                PhoneSuffix.AreCompatible(comparisonSuffix, row.Suffix));
+            if (contactSuffix == null)
+                return scan.Participants.Where(row => row.Phone == selected.Phone);
+
+            // Recheck the digits shared by the contact and the selected row in case another caller joined.
+            string shared = contactSuffix.Length < selected.Suffix.Length ? contactSuffix : selected.Suffix;
+            return scan.Participants.Where(row => PhoneSuffix.AreCompatible(shared, row.Suffix));
         }
 
         internal static bool MatchesUniqueDialogNumber(ZoomParticipantScan scan, ZoomParticipant target, ZoomPhoneNumber number,

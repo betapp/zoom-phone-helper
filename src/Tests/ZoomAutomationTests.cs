@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
@@ -19,6 +20,7 @@ namespace ZoomHelper.Tests
             TestRunner.Run("Rename dialogs require one edit field and one confirmation button", RenameDialogControls);
             TestRunner.Run("ItemContainer reads late callers in a virtualized list without moving the viewport", () => LongList(true));
             TestRunner.Run("Direct UI Automation reads offscreen rows and checks the participant count", () => LongList(false));
+            TestRunner.RunWindow("Autopilot scrolls to the top with no match and after the last rename", AutopilotScroll);
             TestRunner.Run("Incomplete or repeated participant objects cannot authorize a rename", IncompleteRows);
         }
 
@@ -206,6 +208,52 @@ namespace ZoomHelper.Tests
                 window.UpdateLayout();
                 scan = ReadWindow(handle);
                 Assert.True(scan.HasParticipantList && !scan.AllowsRename, "A missing participant blocks renaming.");
+            });
+        }
+
+        private static void AutopilotScroll(Window directory)
+        {
+            var list = new ListBox();
+            AutomationProperties.SetName(list, "Participants (32)");
+            for (int i = 0; i < 30; i++) list.Items.Add("Guest " + i);
+            list.Items.Add("49***1001, muted");
+            list.Items.Add("49***9025, muted");
+            WithControls(list, "Meeting", (window, handle) =>
+            {
+                var contacts = new List<Contact>();
+                int renames = 0;
+                var monitor = new ZoomMonitor(directory, () => contacts, () => true, () => { },
+                    read: () =>
+                    {
+                        bool available = false;
+                        var scan = new ZoomParticipantScan();
+                        scan.ReadWindow(handle, handle, ref available);
+                        return scan;
+                    },
+                    probe: () => ZoomWindowPresence.Visible,
+                    rename: (caller, contact) =>
+                    {
+                        Assert.True(!caller.Element.Current.IsOffscreen, "Do not scroll between renames.");
+                        renames++;
+                        return new ZoomRenameResult(null);
+                    });
+                Action check = () =>
+                {
+                    list.ScrollIntoView(list.Items[31]);
+                    window.UpdateLayout();
+                    Assert.Equal(2, ReadWindow(handle).Participants.Count(p => !p.IsOffscreen), "Both callers start in view.");
+                    TestRunner.Wait(monitor.IsEnabled ? monitor.CheckAsync() : monitor.SetAutopilot(true));
+                    window.UpdateLayout();
+                    Assert.True(list.ItemContainerGenerator.ContainerFromIndex(0) != null && list.SelectedIndex == -1,
+                        "The first row returns to view without selecting it.");
+                    Assert.Equal(2, ReadWindow(handle).Participants.Count(p => p.IsOffscreen), "Both callers leave the viewport.");
+                };
+                check();
+                Assert.Equal(0, renames, "The first scan has no matching contacts.");
+                contacts.Add(new Contact("1001", "Ada"));
+                contacts.Add(new Contact("9025", "Lin"));
+                check();
+                Assert.Equal(2, renames, "The second scan renames both callers.");
             });
         }
 

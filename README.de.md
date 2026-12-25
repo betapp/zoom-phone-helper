@@ -2,9 +2,11 @@
 
 [English](README.md)
 
-Zoom Phone Helper ordnet Telefonteilnehmende lokalen Kontakten zu. Speichere pro Kontakt den Namen und die letzten vier Ziffern der Rufnummer. Zeigt Zoom nur drei Ziffern, prüft der Helper damit die Zuordnung. Für automatische Umbenennungen müssen die Liste vollständig und die Zuordnung eindeutig sein. Zum Umbenennen brauchst du Host- oder Co-Host-Rechte.
+Zoom Phone Helper ordnet Telefonteilnehmende lokalen Kontakten zu. Speichere pro Kontakt den Namen und die letzten drei oder vier Ziffern der Rufnummer. Führende Nullen bleiben erhalten. Sind bei einem Kontakt oder in Zoom nur drei Ziffern verfügbar, vergleicht der Helper diese drei. Für automatische Umbenennungen müssen die Liste vollständig und die Zuordnung eindeutig sein. Zum Umbenennen brauchst du Host- oder Co-Host-Rechte.
 
-Profile liegen als `profile - <name>.json` neben der EXE. Der Helper liest das aktuelle Format mit `contacts`, `suffix` und `name`. Profile mit dreistelligen Kontaktendungen oder früheren Feldnamen werden nicht automatisch übernommen.
+Unter **App-Menü → Prüfintervall** stellst du für jedes Profil ein, wie oft der Helper Zoom prüft. Mit dem Schieberegler wählst du 10, 20, 30, 40, 50 oder 60 Sekunden. Der Standardwert beträgt 10 Sekunden. Die Änderung gilt direkt nach dem Speichern.
+
+Profile liegen als `profile - <name>.json` neben der EXE. Der Helper liest das aktuelle Format mit `contacts`, `suffix` und `name`. Frühere Feldnamen werden nicht automatisch übernommen. Version 2.13.0.0 kann Profile mit dreistelligen Endziffern nicht öffnen.
 
 Lade `Zoom-Phone-Helper.exe` von [GitHub Releases](https://github.com/betapp/zoom-phone-helper/releases) herunter und starte die Datei unter Windows. **F1** öffnet die Hilfe.
 

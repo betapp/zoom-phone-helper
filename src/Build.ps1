@@ -21,7 +21,7 @@ $references = @(
     (Join-Path $wpf 'UIAutomationTypes.dll')
 )
 $compilerOptions = @('/nologo', '/noconfig', '/nostdlib+', '/optimize+', '/warnaserror+')
-$resources = 'Theme.xaml','Directory.xaml','ContactDialog.xaml','ProfileDialog.xaml','StartupProfilePicker.xaml','ZoomScan.xaml','ZoomConflicts.xaml','Notice.xaml','Help.xaml','ReleaseInfo.xaml' | ForEach-Object {
+$resources = 'Theme.xaml','Directory.xaml','ContactDialog.xaml','ProfileDialog.xaml','PollIntervalDialog.xaml','StartupProfilePicker.xaml','ZoomScan.xaml','ZoomConflicts.xaml','Notice.xaml','Help.xaml','ReleaseInfo.xaml' | ForEach-Object {
     '/resource:' + (Join-Path $PSScriptRoot $_) + ',' + $_
 }
 $resources += 'en.po','de.po','ru.po','uk.po','es.po' | ForEach-Object {
