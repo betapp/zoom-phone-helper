@@ -10,6 +10,7 @@ namespace ZoomHelper
     {
         private readonly Dictionary<Guid, ConfirmedName> confirmed = new Dictionary<Guid, ConfirmedName>();
         private Dictionary<Guid, ContactPresence> presence = new Dictionary<Guid, ContactPresence>();
+        internal int Revision { get; private set; }
 
         internal void Reset()
         {
@@ -19,13 +20,17 @@ namespace ZoomHelper
 
         internal void ClearObservations()
         {
+            if (presence.Count == 0)
+                return;
             presence.Clear();
+            Revision++;
         }
 
         internal void KeepConfirmedObservations()
         {
             presence = presence.Where(pair => pair.Value == ContactPresence.Renamed)
                 .ToDictionary(pair => pair.Key, pair => pair.Value);
+            Revision++;
         }
 
         internal ConfirmedName[] CaptureConfirmedNames()
@@ -37,6 +42,7 @@ namespace ZoomHelper
         {
             confirmed[contact.Id] = new ConfirmedName(contact, participant.Meeting, displayId);
             presence[contact.Id] = ContactPresence.Renamed;
+            Revision++;
         }
 
         internal void ApplyManualScan(List<Contact> contacts, List<ZoomContactMatch> matches)
@@ -52,22 +58,22 @@ namespace ZoomHelper
 
         internal ContactPresence GetPresence(Contact contact)
         {
-            if (FindConfirmation(contact) != null)
-                return ContactPresence.Renamed;
-
-            ContactPresence current = ReadPresence(contact);
-            return current == ContactPresence.Renamed ? ContactPresence.Offline : current;
+            ContactPresence current = ReadPresence(contact.Id);
+            // A rejoining caller takes precedence over a previously confirmed rename.
+            if (current == ContactPresence.Pending || current == ContactPresence.Online)
+                return current;
+            return FindConfirmation(contact) != null ? ContactPresence.Renamed : ContactPresence.Offline;
         }
 
         internal bool IsCurrentlyRenamed(Contact contact)
         {
-            return ReadPresence(contact) == ContactPresence.Renamed && FindConfirmation(contact) != null;
+            return ReadPresence(contact.Id) == ContactPresence.Renamed && FindConfirmation(contact) != null;
         }
 
-        private ContactPresence ReadPresence(Contact contact)
+        private ContactPresence ReadPresence(Guid id)
         {
             ContactPresence value;
-            return presence.TryGetValue(contact.Id, out value) ? value : ContactPresence.Offline;
+            return presence.TryGetValue(id, out value) ? value : ContactPresence.Offline;
         }
 
         private ConfirmedName FindConfirmation(Contact contact)
@@ -80,29 +86,44 @@ namespace ZoomHelper
         private List<ZoomContactMatch> UpdatePresence(List<Contact> contacts, List<ZoomContactMatch> matches,
             Func<Contact, bool> isRenamed)
         {
-            var nextPresence = new Dictionary<Guid, ContactPresence>();
-            var targets = matches.Where(match => match.Target != null).ToDictionary(match => match.Contact.Id);
-            var observed = new HashSet<Guid>(matches.SelectMany(match => match.Candidates).Select(contact => contact.Id));
             var readyToRename = new List<ZoomContactMatch>();
-            foreach (Contact contact in contacts)
+            if (matches.Count == 0 && confirmed.Count == 0)
             {
-                if (isRenamed(contact))
-                {
-                    nextPresence[contact.Id] = ContactPresence.Renamed;
-                    continue;
-                }
-
-                ZoomContactMatch match;
-                if (targets.TryGetValue(contact.Id, out match))
-                {
-                    nextPresence[contact.Id] = ContactPresence.Pending;
-                    readyToRename.Add(match);
-                }
-                else if (observed.Contains(contact.Id))
-                    nextPresence[contact.Id] = ContactPresence.Online;
+                ClearObservations();
+                return readyToRename;
             }
 
-            presence = nextPresence;
+            var nextPresence = new Dictionary<Guid, ContactPresence>();
+            var targets = new Dictionary<Guid, ZoomContactMatch>();
+            foreach (ZoomContactMatch match in matches)
+            {
+                foreach (Contact candidate in match.Candidates)
+                    nextPresence[candidate.Id] = ContactPresence.Online;
+                if (match.Target != null)
+                    targets.Add(match.Contact.Id, match);
+            }
+
+            // Preserve directory order for renames. Ambiguous matches are only marked online.
+            if (targets.Count != 0 || confirmed.Count != 0)
+            {
+                foreach (Contact contact in contacts)
+                {
+                    ZoomContactMatch match;
+                    if (confirmed.Count != 0 && isRenamed(contact))
+                        nextPresence[contact.Id] = ContactPresence.Renamed;
+                    else if (targets.TryGetValue(contact.Id, out match))
+                    {
+                        nextPresence[contact.Id] = ContactPresence.Pending;
+                        readyToRename.Add(match);
+                    }
+                }
+            }
+
+            if (presence.Count != nextPresence.Count || nextPresence.Any(pair => ReadPresence(pair.Key) != pair.Value))
+            {
+                presence = nextPresence;
+                Revision++;
+            }
             return readyToRename;
         }
     }

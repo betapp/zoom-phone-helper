@@ -76,7 +76,7 @@ namespace ZoomHelper
             }
         }
 
-        internal static Dictionary<string, string> ReadCatalog(TextReader reader)
+        private static Dictionary<string, string> ReadCatalog(TextReader reader)
         {
             var messages = new Dictionary<string, string>(StringComparer.Ordinal);
             var entry = new Dictionary<string, string>(StringComparer.Ordinal);

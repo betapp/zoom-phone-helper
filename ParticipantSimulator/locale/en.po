@@ -1,0 +1,139 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: Participant Simulator\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Language: en\n"
+
+msgctxt "Add"
+msgid "Add caller"
+msgstr "Add caller"
+
+msgctxt "Admit"
+msgid "Admit"
+msgstr "Admit"
+
+msgctxt "Cancel"
+msgid "Cancel"
+msgstr "Cancel"
+
+msgctxt "Controls"
+msgid "Test scenarios"
+msgstr "Test scenarios"
+
+msgctxt "Countdown"
+msgid "Call in {0} s"
+msgstr "Call in {0} s"
+
+msgctxt "Duplicate"
+msgid "Duplicate suffix"
+msgstr "Duplicate suffix"
+
+msgctxt "Edit"
+msgid "Display name"
+msgstr "Display name"
+
+msgctxt "Guest"
+msgid "Guest {0}"
+msgstr "Guest {0}"
+
+msgctxt "Heading"
+msgid "Participants ({0})"
+msgstr "Participants ({0})"
+
+msgctxt "Hide"
+msgid "Hide list"
+msgstr "Hide list"
+
+msgctxt "Host"
+msgid "(Host, me)"
+msgstr "(Host, me)"
+
+msgctxt "Joined"
+msgid "Row {0} · …{1} joined"
+msgstr "Row {0} · …{1} joined"
+
+msgctxt "Jump"
+msgid "Go to last row"
+msgstr "Go to last row"
+
+msgctxt "LabelOnly"
+msgid "Require keyboard input"
+msgstr "Require keyboard input"
+
+msgctxt "Late"
+msgid "Late caller (5 s)"
+msgstr "Late caller (5 s)"
+
+msgctxt "Leave"
+msgid "Remove caller"
+msgstr "Remove caller"
+
+msgctxt "List"
+msgid "Participants List, use the arrow keys to navigate"
+msgstr "Participants List, use the arrow keys to navigate"
+
+msgctxt "Long"
+msgid "100 participants"
+msgstr "100 participants"
+
+msgctxt "Masked"
+msgid "Three digits"
+msgstr "Three digits"
+
+msgctxt "Meeting"
+msgid "In the meeting"
+msgstr "In the meeting"
+
+msgctxt "More"
+msgid "More"
+msgstr "More"
+
+msgctxt "Note"
+msgid "Local test data only"
+msgstr "Local test data only"
+
+msgctxt "Options"
+msgid "More options"
+msgstr "More options"
+
+msgctxt "Partial"
+msgid "Incorrect count"
+msgstr "Incorrect count"
+
+msgctxt "Phone"
+msgid "Phone"
+msgstr "Phone"
+
+msgctxt "Rename"
+msgid "Rename"
+msgstr "Rename"
+
+msgctxt "Reset"
+msgid "Reset"
+msgstr "Reset"
+
+msgctxt "Save"
+msgid "Save"
+msgstr "Save"
+
+msgctxt "Show"
+msgid "Show list"
+msgstr "Show list"
+
+msgctxt "State"
+msgid "muted, video off, more options"
+msgstr "muted, video off, more options"
+
+msgctxt "Title"
+msgid "Participant simulator"
+msgstr "Participant simulator"
+
+msgctxt "Waiting"
+msgid "Waiting room"
+msgstr "Waiting room"
+
+msgctxt "Wrong"
+msgid "Wrong number in dialog"
+msgstr "Wrong number in dialog"

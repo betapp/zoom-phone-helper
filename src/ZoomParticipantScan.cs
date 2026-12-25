@@ -12,15 +12,22 @@ namespace ZoomHelper
     internal sealed class ZoomParticipantScan
     {
         private static readonly Regex PanelName = new Regex(
-            @"^(?:Teilnehmer(?:liste)?|Teilnehmende|Participants?(?: List| Panel)?|Manage Participants)(?:\s*[:–-]?\s*(?:\(\d+\)|\d+))?$",
+            @"^(?:Teilnehmer(?:liste)?|Teilnehmende|Participants?(?: List| Panel)?|Manage Participants)(?:\s*[:–-]?\s*(?:\((?<count>\d+)\)|(?<count>\d+)))?(?:,.*)?$",
             RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
-        private static readonly Regex ParticipantStatus = new Regex(
-            @"\b(?:muted|unmuted|stummgeschaltet|audio|mikrofon|microphone|dial-in)\b",
-            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        private static readonly OrCondition PanelControls = new OrCondition(
+            new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.List),
+            new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Tree),
+            new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.DataGrid),
+            new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Text),
+            new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Header),
+            new PropertyCondition(AutomationElement.IsItemContainerPatternAvailableProperty, true));
 
         private readonly Dictionary<IntPtr, List<AutomationElement>> panels = new Dictionary<IntPtr, List<AutomationElement>>();
-        private readonly HashSet<string> rows = new HashSet<string>(StringComparer.Ordinal);
+        private readonly Dictionary<IntPtr, List<DisplayRow>> displayRows = new Dictionary<IntPtr, List<DisplayRow>>();
+        private readonly HashSet<string> panelIds = new HashSet<string>(StringComparer.Ordinal);
+        private static volatile PanelLocation lastPanel;
+        private PanelLocation singlePanel;
         internal readonly List<ZoomParticipant> Participants = new List<ZoomParticipant>();
         internal string Status { get; set; }
         internal ZoomWindowPresence WindowPresence { get; private set; }
@@ -37,41 +44,44 @@ namespace ZoomHelper
         internal static ZoomWindowPresence Probe()
         {
             var zoom = new ZoomWindows();
-            if (!zoom.IsRunning)
-                return ZoomWindowPresence.NotRunning;
-            return zoom.TopLevel().Count == 0 ? ZoomWindowPresence.Hidden : ZoomWindowPresence.Visible;
+            if (zoom.TopLevel().Count > 0)
+                return ZoomWindowPresence.Visible;
+            return zoom.IsRunning() ? ZoomWindowPresence.Hidden : ZoomWindowPresence.NotRunning;
         }
 
         internal static ZoomParticipantScan Read()
         {
             var scan = new ZoomParticipantScan();
             var zoom = new ZoomWindows();
-            if (!zoom.IsRunning)
-            {
-                scan.WindowPresence = ZoomWindowPresence.NotRunning;
-                scan.Status = Localize.Get("ZoomNotRunning");
-                return scan;
-            }
-
             List<IntPtr> windows = zoom.TopLevel();
             if (windows.Count == 0)
             {
-                scan.WindowPresence = ZoomWindowPresence.Hidden;
-                scan.Status = Localize.Get("ZoomRunningWithoutWindow");
+                lastPanel = null;
+                bool running = zoom.IsRunning();
+                scan.WindowPresence = running ? ZoomWindowPresence.Hidden : ZoomWindowPresence.NotRunning;
+                scan.Status = Localize.Get(running ? "ZoomRunningWithoutWindow" : "ZoomNotRunning");
                 return scan;
             }
 
             bool contentAvailable = false;
-            foreach (IntPtr window in windows)
+            PanelLocation previous = lastPanel;
+            if (previous == null || !scan.TryReadKnownPanel(previous, windows))
             {
-                int before = scan.Participants.Count;
-                scan.ReadWindow(window, window, ref contentAvailable);
-                if (scan.Participants.Count == before)
+                foreach (IntPtr window in windows)
                 {
-                    foreach (IntPtr child in zoom.Children(window))
-                        scan.ReadWindow(child, window, ref contentAvailable);
+                    scan.ReadWindow(window, window, ref contentAvailable);
+                    if (!scan.panels.ContainsKey(window))
+                    {
+                        foreach (IntPtr child in zoom.Children(window))
+                            scan.ReadWindow(child, window, ref contentAvailable);
+                    }
                 }
             }
+
+            // Reuse only the location. Never reuse names, counts or participants across checks.
+            if (scan.singlePanel != null)
+                scan.singlePanel.Windows = windows;
+            lastPanel = scan.AllowsRename ? scan.singlePanel : null;
 
             int count = scan.Participants.Count;
             if (!scan.AllowsRename)
@@ -105,13 +115,84 @@ namespace ZoomHelper
             return new ZoomPulseTarget(target, frame, regions);
         }
 
-        private void ReadWindow(IntPtr handle, IntPtr meeting, ref bool contentAvailable)
+        private sealed class PanelLocation
+        {
+            internal IntPtr Meeting;
+            internal uint Owner;
+            internal AutomationElement List;
+            internal AutomationElement Heading;
+            internal List<IntPtr> Windows;
+        }
+
+        // Name verification only needs text and identity. Release UI Automation objects for ordinary rows.
+        private struct DisplayRow
+        {
+            internal string Label;
+            internal string Identity;
+        }
+
+        private static CacheRequest PanelRequest()
+        {
+            var cache = new CacheRequest { TreeScope = TreeScope.Element, TreeFilter = Automation.RawViewCondition };
+            cache.Add(AutomationElement.NameProperty);
+            cache.Add(AutomationElement.ControlTypeProperty);
+            cache.Add(AutomationElement.AutomationIdProperty);
+            cache.Add(AutomationElement.ClassNameProperty);
+            cache.Add(AutomationElement.RuntimeIdProperty);
+            cache.Add(AutomationElement.IsOffscreenProperty);
+            cache.Add(AutomationElement.BoundingRectangleProperty);
+            return cache;
+        }
+
+        private bool TryReadKnownPanel(PanelLocation location, List<IntPtr> windows)
+        {
+            if (windows.Count != location.Windows.Count || !windows.All(location.Windows.Contains) ||
+                ZoomWindows.ProcessId(location.Meeting) != location.Owner)
+                return false;
+            try
+            {
+                AutomationElement list = location.List.GetUpdatedCache(PanelRequest());
+                if (list.Cached.IsOffscreen || !IsPanel(list) ||
+                    ZoomAccessibility.Identity(list) != ZoomAccessibility.Identity(location.List))
+                    return false;
+                AutomationElement heading = location.Heading == null ? null : location.Heading.GetUpdatedCache(PanelRequest());
+                if (heading != null && (heading.Cached.IsOffscreen || !PanelName.IsMatch(ZoomAccessibility.Name(heading))))
+                    return false;
+                ReadPanel(list, heading, location.Meeting);
+                return true;
+            }
+            catch (Exception error)
+            {
+                if (!ZoomAccessibility.IsUnavailable(error)) throw;
+                return false;
+            }
+        }
+
+        internal void ReadWindow(IntPtr handle, IntPtr meeting, ref bool contentAvailable)
         {
             try
             {
-                AutomationElement snapshot = ZoomAccessibility.Snapshot(handle);
-                contentAvailable |= snapshot.CachedChildren.Count > 0;
-                FindPanels(snapshot, meeting);
+                AutomationElement root = AutomationElement.FromHandle(handle);
+                List<AutomationElement> controls;
+                using (PanelRequest().Activate())
+                    controls = root.FindAll(TreeScope.Subtree, PanelControls).Cast<AutomationElement>()
+                        .Where(control => !control.Cached.IsOffscreen).ToList();
+                contentAvailable |= controls.Count > 0;
+                var headings = controls.Where(control => IsHeading(control) &&
+                    PanelName.IsMatch(ZoomAccessibility.Name(control))).ToList();
+                var lists = controls.Where(control => !IsHeading(control)).ToList();
+                var identified = lists.Where(IsPanel).ToList();
+                if (identified.Count == 0 && headings.Count == 1 && lists.Count == 1 &&
+                    (lists[0].Cached.ControlType == ControlType.List || lists[0].Cached.ControlType == ControlType.Tree ||
+                     lists[0].Cached.ControlType == ControlType.DataGrid))
+                    identified.Add(lists[0]);
+
+                var counted = headings.Where(h => ParticipantCount(ZoomAccessibility.Name(h)).HasValue).ToList();
+                AutomationElement heading = identified.Count == 1 && counted.Count == 1 ? counted[0] : null;
+                if (identified.Count > 0 && counted.Count > 1)
+                    AllowsRename = false;
+                foreach (AutomationElement list in identified)
+                    ReadPanel(list, heading, meeting);
             }
             catch (Exception error)
             {
@@ -120,37 +201,15 @@ namespace ZoomHelper
             }
         }
 
-        private bool FindPanels(AutomationElement node, IntPtr meeting)
+        private static bool IsHeading(AutomationElement control)
         {
-            ControlType type = node.Cached.ControlType;
-            bool isList = IsList(type);
-            if (isList || type == ControlType.Pane || type == ControlType.Group ||
-                type == ControlType.Window || type == ControlType.Custom)
-            {
-                if (IsPanelName(node) || IsPanelMarker(node.Cached.AutomationId) ||
-                    IsPanelMarker(node.Cached.ClassName) || (isList && HasParticipantRows(node)))
-                {
-                    int before = Participants.Count;
-                    ReadPanel(node, meeting);
-                    if (Participants.Count > before || isList || ZoomAccessibility.Elements(node)
-                        .Any(child => IsList(child.Cached.ControlType) || IsRow(child.Cached.ControlType)))
-                        return true;
-                }
-            }
+            return control.Cached.ControlType == ControlType.Text || control.Cached.ControlType == ControlType.Header;
+        }
 
-            bool found = false;
-            foreach (AutomationElement child in ZoomAccessibility.Children(node))
-                found |= FindPanels(child, meeting);
-
-            if (found || !HasHeading(node, 3))
-                return found;
-
-            // In the docked view, Zoom can put its heading and list in separate unnamed panes.
-            var lists = FindLists(node).Take(2).ToList();
-            if (lists.Count != 1)
-                return false;
-            ReadPanel(lists[0], meeting);
-            return true;
+        private static bool IsPanel(AutomationElement control)
+        {
+            return PanelName.IsMatch(ZoomAccessibility.Name(control)) ||
+                IsPanelMarker(control.Cached.AutomationId) || IsPanelMarker(control.Cached.ClassName);
         }
 
         private static bool IsPanelMarker(string value)
@@ -159,175 +218,83 @@ namespace ZoomHelper
             return Regex.IsMatch(marker, @"participants?(?:list|panel|pane|view)", RegexOptions.IgnoreCase);
         }
 
-        private static bool IsPanelName(AutomationElement node)
+        internal static int? ParticipantCount(string name)
         {
-            string name = ZoomAccessibility.Name(node);
-            int comma = name.IndexOf(',');
-            return PanelName.IsMatch((comma < 0 ? name : name.Substring(0, comma)).Trim());
+            int value;
+            return int.TryParse(PanelName.Match(name ?? "").Groups["count"].Value, out value) ? value : (int?)null;
         }
 
-        private static bool HasHeading(AutomationElement node, int levels)
+        private void ReadPanel(AutomationElement list, AutomationElement heading, IntPtr meeting)
         {
-            ControlType type = node.Cached.ControlType;
-            if (!node.Cached.IsOffscreen && (type == ControlType.Text || type == ControlType.Header ||
-                type == ControlType.Pane || type == ControlType.Group || type == ControlType.Custom) &&
-                IsPanelName(node))
-                return true;
-            return levels > 0 && type != ControlType.Button && type != ControlType.ToolBar &&
-                ZoomAccessibility.Children(node).Any(child => HasHeading(child, levels - 1));
-        }
+            string identity = ZoomAccessibility.Identity(list);
+            if (identity != null && !panelIds.Add(identity))
+                return;
 
-        private static IEnumerable<AutomationElement> FindLists(AutomationElement node)
-        {
-            if (IsList(node.Cached.ControlType))
-                return new[] { node };
-            return ZoomAccessibility.Children(node).SelectMany(FindLists);
-        }
+            int? listCount = ParticipantCount(ZoomAccessibility.Name(list));
+            int? headingCount = heading == null ? null : ParticipantCount(ZoomAccessibility.Name(heading));
+            var rows = ZoomParticipantRows.Read(list, listCount ?? headingCount);
+            if (!rows.Complete || (listCount.HasValue && headingCount.HasValue && listCount != headingCount) ||
+                !CountUnchanged(list, listCount) || !CountUnchanged(heading, headingCount))
+                AllowsRename = false;
 
-        private static bool HasParticipantRows(AutomationElement list)
-        {
-            foreach (AutomationElement node in ZoomAccessibility.Elements(list))
-            {
-                if (!IsRow(node.Cached.ControlType) || node.Cached.IsOffscreen)
-                    continue;
-                string name = ZoomAccessibility.Name(node);
-                if (ParticipantStatus.IsMatch(name) && ZoomPhoneNumber.Read(name) != null)
-                    return true;
-            }
-            return false;
-        }
-
-        private static bool IsList(ControlType type)
-        {
-            return type == ControlType.List || type == ControlType.Tree || type == ControlType.DataGrid;
-        }
-
-        private static bool IsRow(ControlType type)
-        {
-            return type == ControlType.ListItem || type == ControlType.DataItem || type == ControlType.TreeItem;
-        }
-
-        private void ReadPanel(AutomationElement node, IntPtr meeting)
-        {
+            singlePanel = !HasParticipantList && AllowsRename && identity != null && IsPanel(list)
+                ? new PanelLocation { Meeting = meeting, Owner = ZoomWindows.ProcessId(meeting), List = list, Heading = heading }
+                : null;
             List<AutomationElement> meetingPanels;
             if (!panels.TryGetValue(meeting, out meetingPanels))
+            {
                 panels.Add(meeting, meetingPanels = new List<AutomationElement>());
-            string identity = ZoomAccessibility.Identity(node);
-            if (identity == null || !meetingPanels.Any(panel => ZoomAccessibility.Identity(panel) == identity))
-            {
-                meetingPanels.Add(node);
-                // Zoom may expose only the current viewport when the participant list can scroll.
-                if (ZoomAccessibility.Elements(node).Any(element =>
-                    Equals(element.GetCachedPropertyValue(ScrollPattern.VerticallyScrollableProperty, true), true)))
-                    AllowsRename = false;
-                ReadRows(node, meeting);
+                displayRows.Add(meeting, new List<DisplayRow>(rows.Items.Count));
             }
-        }
-
-        private void ReadRows(AutomationElement node, IntPtr meeting)
-        {
-            if (node.Cached.IsOffscreen && IsRow(node.Cached.ControlType) &&
-                ZoomAccessibility.Elements(node).Any(label => ZoomPhoneNumber.Read(ZoomAccessibility.Name(label)) != null))
+            meetingPanels.Add(list);
+            List<DisplayRow> displayed = displayRows[meeting];
+            foreach (var row in rows.Items)
             {
-                AllowsRename = false;
-                return;
-            }
-
-            if (!node.Cached.IsOffscreen)
-            {
-                if (IsRow(node.Cached.ControlType))
-                {
-                    ZoomPhoneNumber found = null;
-                    foreach (AutomationElement label in ZoomAccessibility.Elements(node))
-                    {
-                        if (label.Cached.IsOffscreen)
-                            continue;
-                        var candidate = ZoomPhoneNumber.Read(ZoomAccessibility.Name(label));
-                        if (candidate == null)
-                            continue;
-                        if (found != null && found.Value != candidate.Value)
-                            return;
-                        if (found == null)
-                            found = candidate;
-                    }
-                    if (found != null)
-                        AddRow(node, meeting, found);
-                    return;
-                }
-
-                ZoomPhoneNumber phone = ZoomPhoneNumber.Read(ZoomAccessibility.Name(node));
+                displayed.Add(new DisplayRow { Label = row.Label, Identity = row.Identity });
+                ZoomPhoneNumber phone = ZoomPhoneNumber.Read(row.Label);
                 if (phone != null)
-                {
-                    AddRow(node, meeting, phone);
-                    return;
-                }
+                    Participants.Add(new ZoomParticipant(row.Element, meeting, phone, row.Identity)
+                    {
+                        IsOffscreen = rows.IsOffscreen(row)
+                    });
             }
-            foreach (AutomationElement child in ZoomAccessibility.Children(node))
-                ReadRows(child, meeting);
         }
 
-        private void AddRow(AutomationElement node, IntPtr meeting, ZoomPhoneNumber phone)
+        private static bool CountUnchanged(AutomationElement element, int? count)
         {
-            string identity = ZoomAccessibility.Identity(node);
-            if (identity == null || rows.Add(identity))
-                Participants.Add(new ZoomParticipant(node, meeting, phone));
+            if (!count.HasValue)
+                return true;
+            try { return ParticipantCount(element.Current.Name) == count; }
+            catch (Exception error)
+            {
+                if (!ZoomAccessibility.IsUnavailable(error)) throw;
+                return false;
+            }
         }
 
         internal HashSet<string> DisplayIds(IntPtr meeting, string name)
         {
-            var ids = new HashSet<string>(StringComparer.Ordinal);
-            List<AutomationElement> meetingPanels;
-            if (!panels.TryGetValue(meeting, out meetingPanels))
-                return ids;
-
-            string prefix = name + ",";
-            foreach (AutomationElement node in meetingPanels.SelectMany(ZoomAccessibility.Elements))
-            {
-                if (node.Cached.IsOffscreen)
-                    continue;
-                string label = ZoomAccessibility.Name(node);
-                if (label != name && !label.StartsWith(prefix, StringComparison.Ordinal))
-                    continue;
-                string identity = ZoomAccessibility.Identity(node);
-                if (identity != null)
-                    ids.Add(identity);
-            }
-            return ids;
+            return DisplayIds(meeting, new[] { name })[name];
         }
 
         internal Dictionary<string, HashSet<string>> DisplayIds(IntPtr meeting, IEnumerable<string> names)
         {
-            var uniqueNames = names.Distinct(StringComparer.Ordinal).ToArray();
-            if (uniqueNames.Length == 1)
-                return new Dictionary<string, HashSet<string>>(StringComparer.Ordinal)
-                {
-                    { uniqueNames[0], DisplayIds(meeting, uniqueNames[0]) }
-                };
-
-            var matches = uniqueNames.ToDictionary(name => name, name => new HashSet<string>(StringComparer.Ordinal),
-                StringComparer.Ordinal);
-            List<AutomationElement> meetingPanels;
-            if (!panels.TryGetValue(meeting, out meetingPanels))
+            var matches = names.Distinct(StringComparer.Ordinal).ToDictionary(name => name,
+                name => new HashSet<string>(StringComparer.Ordinal), StringComparer.Ordinal);
+            List<DisplayRow> rows;
+            if (!displayRows.TryGetValue(meeting, out rows))
                 return matches;
 
-            foreach (AutomationElement node in meetingPanels.SelectMany(ZoomAccessibility.Elements))
+            foreach (var row in rows)
             {
-                if (node.Cached.IsOffscreen)
-                    continue;
-                string label = ZoomAccessibility.Name(node);
-                string identity = null;
+                string label = row.Label;
                 int separator = label.IndexOf(',');
                 while (true)
                 {
                     string name = separator < 0 ? label : label.Substring(0, separator);
                     HashSet<string> ids;
                     if (matches.TryGetValue(name, out ids))
-                    {
-                        identity = identity ?? ZoomAccessibility.Identity(node);
-                        if (identity == null)
-                            break;
-                        ids.Add(identity);
-                    }
+                        ids.Add(row.Identity);
                     if (separator < 0)
                         break;
                     separator = label.IndexOf(',', separator + 1);
@@ -341,14 +308,17 @@ namespace ZoomHelper
     {
         internal readonly AutomationElement Element;
         internal readonly IntPtr Meeting;
+        internal readonly string Identity;
         internal readonly ZoomPhoneNumber Number;
         internal readonly uint Owner;
+        internal bool IsOffscreen;
         internal string Phone { get { return Number.Value; } }
         internal string Suffix { get { return Number.Suffix; } }
 
-        internal ZoomParticipant(AutomationElement element, IntPtr meeting, ZoomPhoneNumber number)
+        internal ZoomParticipant(AutomationElement element, IntPtr meeting, ZoomPhoneNumber number, string identity = null)
         {
             Element = element;
+            Identity = identity;
             Meeting = meeting;
             Number = number;
             Owner = ZoomWindows.ProcessId(meeting);

@@ -26,6 +26,8 @@ namespace ZoomHelper.Tests
             ContactTests.Run();
             ProfileTests.Run();
             ZoomTests.Run();
+            ZoomAutomationTests.Run();
+            ZoomMonitorTests.Run();
             WindowTests.Run();
             UpdateTests.Run();
 
@@ -47,6 +49,24 @@ namespace ZoomHelper.Tests
                 Console.Error.WriteLine("FAIL  " + name + Environment.NewLine + error);
                 failed++;
             }
+        }
+
+        internal static void RunWindow(string name, Action<Window> test)
+        {
+            Run(name, () =>
+            {
+                var window = Program.Load<Window>("Directory.xaml");
+                try { test(window); }
+                finally { window.Close(); }
+            });
+        }
+
+        internal static void ShowHidden(Window window)
+        {
+            window.Opacity = 0;
+            window.ShowActivated = false;
+            window.ShowInTaskbar = false;
+            window.Show();
         }
 
         internal static void Wait(Task task)

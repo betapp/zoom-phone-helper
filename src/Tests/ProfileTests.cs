@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Runtime.Serialization;
 
 namespace ZoomHelper.Tests
@@ -9,7 +10,7 @@ namespace ZoomHelper.Tests
         internal static void Run()
         {
             TestRunner.Run("Profiles start empty and preserve contacts and options across reopen", RoundTrip);
-            TestRunner.Run("Old profile JSON and global preferences migrate once", LegacyMigration);
+            TestRunner.Run("Only current profiles load and reads leave files unchanged", ReadCurrentFormat);
             TestRunner.Run("Profile collisions and malformed files preserve prior data", FileErrors);
             TestRunner.Run("An interrupted atomic write keeps the original file", InterruptedWrite);
         }
@@ -19,7 +20,7 @@ namespace ZoomHelper.Tests
             using (var folder = new TestFolder())
             {
                 var store = new ContactStore(folder.Path);
-                Assert.Equal(0, store.Initialize().Count, "First run starts with no profiles.");
+                Assert.Equal(0, store.Profiles().Count, "First run starts with no profiles.");
                 store.Create("Blue Team", new ProfileSettings { Language = "uk" });
                 store.Create("Other", new ProfileSettings { Language = "de" });
                 Assert.Equal(0, store.Load("Blue Team").Contacts.Count, "A new profile has no sample contacts.");
@@ -27,7 +28,7 @@ namespace ZoomHelper.Tests
 
                 var contacts = new List<Contact>
                 {
-                    new Contact("007", "Ada Zimmer"), new Contact("007", "Zoe Adler"), new Contact("0007", "Eva Bauer")
+                    new Contact("1007", "Ada Zimmer"), new Contact("1007", "Zoe Adler"), new Contact("0007", "Eva Bauer")
                 };
                 store.Save("Blue Team", new ProfileSettings(contacts, 700, 900) {
                     Language = "es", Autopilot = true, ScreenPulse = false
@@ -40,9 +41,9 @@ namespace ZoomHelper.Tests
                 Assert.Equal((bool?)false, reopened.ScreenPulse, "Pulse persists independently.");
                 Assert.Equal(700d, reopened.Width, "Window width persists.");
                 Assert.Equal(900d, reopened.Height, "Window height persists.");
-                Assert.Equal(3, reopened.Contacts.Count, "Legacy and four-digit entries can coexist with duplicate suffixes.");
+                Assert.Equal(3, reopened.Contacts.Count, "Duplicate suffixes survive serialization.");
                 Assert.Equal("0007", reopened.Contacts[2].Suffix, "Four-digit leading zeroes survive serialization.");
-                Assert.Equal("007", reopened.Contacts[0].Suffix, "Leading zeroes survive serialization.");
+                Assert.Equal(3, reopened.Contacts.Select(contact => contact.Id).Distinct().Count(), "Contacts receive distinct runtime IDs.");
                 Assert.Equal("Ada Zimmer", reopened.Contacts[0].Name, "Contact name survives serialization.");
                 Assert.Equal("de", store.Load("Other").Language, "Other profile keeps its language.");
                 Assert.Equal((bool?)null, store.Load("Other").Autopilot, "Other profile keeps its default options.");
@@ -51,35 +52,27 @@ namespace ZoomHelper.Tests
             }
         }
 
-        private static void LegacyMigration()
+        private static void ReadCurrentFormat()
         {
             using (var folder = new TestFolder())
             {
-                File.WriteAllText(folder.File("Profil - Standard.json"),
-                    "{\"kontakte\":[{\"endziffern\":\"007\",\"vorname\":\"Ada\",\"nachname\":\"Zimmer\"}],\"fensterbreite\":649,\"fensterhoehe\":810,\"autopilot\":false}");
-                File.WriteAllText(folder.File("profile - other.json"), "{\"contacts\":[],\"width\":649,\"height\":810}");
-                File.WriteAllText(folder.File("settings.json"), "{\"autopilot\":true,\"screenPulse\":false}");
-                File.WriteAllText(folder.File("active-profile.json"), "\"Standard\"");
-
+                string path = folder.File("profile - team.json");
+                string data = "{\"contacts\":[{\"suffix\":\"0007\",\"name\":\"Ada Zimmer\"}],\"width\":649,\"height\":810,\"name\":\"Team\"}";
+                File.WriteAllText(path, data);
                 var store = new ContactStore(folder.Path);
-                Assert.Sequence(new[] { "other", "Standard" }, store.Initialize(), "Recognize and upgrade old file names.");
-                ProfileSettings profile = store.Load("Standard");
-                Assert.Equal("Ada Zimmer", profile.Contacts[0].Name, "Combine given name and surname.");
-                Assert.Equal("007", profile.Contacts[0].Suffix, "Legacy zero-prefixed suffix survives.");
-                Assert.Equal((bool?)false, profile.Autopilot, "Existing profile setting takes precedence.");
-                Assert.Equal((bool?)false, profile.ScreenPulse, "Import a missing setting into the selected profile.");
-                Assert.Equal((bool?)null, store.Load("other").ScreenPulse, "Other profiles are unaffected.");
-                Assert.True(!File.Exists(folder.File("settings.json")) && !File.Exists(folder.File("active-profile.json")),
-                    "Retire legacy settings only after successful migration.");
-                string upgraded = File.ReadAllText(folder.File("profile - standard.json"));
-                Assert.True(upgraded.Contains("\"name\":\"Ada Zimmer\"") && !upgraded.Contains("\"vorname\""),
-                    "Profile JSON uses the current contact schema.");
-                store.Initialize();
-                Assert.Equal((bool?)false, store.Load("Standard").ScreenPulse, "Migration is safe to repeat.");
+                Assert.Sequence(new[] { "Team" }, store.Profiles(), "Preserve the display name.");
+                Assert.Equal("Ada Zimmer", store.Load("Team").Contacts.Single().Name, "Read the current contact schema.");
+                Assert.Equal(data, File.ReadAllText(path), "Listing and opening profiles are read-only.");
 
-                File.WriteAllText(folder.File("profile - old.json"),
-                    "{\"contacts\":[{\"suffix\":\"016\",\"first\":\"Mia\",\"last\":\"Lehmann\"}],\"width\":649,\"height\":810}");
-                Assert.Equal("Mia Lehmann", store.Load("old").Contacts[0].Name, "Read former English contact keys.");
+                var invalid = new ProfileSettings();
+                invalid.Contacts.Add(new Contact("007", "Ada Zimmer"));
+                Assert.Throws<SerializationException>(() => store.Save("Team", invalid), "Reject an invalid contact before writing.");
+                Assert.Equal(data, File.ReadAllText(path), "A failed save preserves the current profile.");
+
+                string incomplete = data.Replace("0007", "007");
+                File.WriteAllText(path, incomplete);
+                Assert.Throws<SerializationException>(() => store.Load("Team"), "Stored numbers require four digits.");
+                Assert.Equal(incomplete, File.ReadAllText(path), "Invalid data must not be rewritten.");
             }
         }
 

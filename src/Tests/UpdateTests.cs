@@ -19,9 +19,9 @@ namespace ZoomHelper.Tests
         internal static void Run()
         {
             TestRunner.Run("Updates compare numeric versions and select the official EXE", LatestRelease);
-            TestRunner.Run("Updates support the renamed release EXE and older releases", ReleaseAssetNames);
-            TestRunner.Run("The update notice and manual check open the release notes before installing", UpdateDialogEntryPoints);
-            TestRunner.Run("The update dialog keeps its release notes visible during download", DownloadProgress);
+            TestRunner.Run("Updates require exactly one Zoom Phone Helper executable", ReleaseAssetNames);
+            TestRunner.RunWindow("The update notice and manual check open the release notes before installing", UpdateDialogEntryPoints);
+            TestRunner.RunWindow("The update dialog keeps its release notes visible during download", DownloadProgress);
             TestRunner.Run("Installing an update waits only a limited time for a Zoom rename", RenameTimeout);
             TestRunner.Run("Update failures distinguish TLS, verification, and local Windows errors", UpdateFailureDetails);
             TestRunner.Run("Updates reject malformed metadata and unexpected download hosts", RejectUnexpectedRelease);
@@ -49,126 +49,113 @@ namespace ZoomHelper.Tests
         {
             var installed = new Version(2, 10, 9, 0);
             string digest = new string('a', 64);
-            string legacyDigest = new string('b', 64);
-            string both = ReleaseDocument(Project, digest, legacyDigest);
-            Assert.Equal(digest, Read(both, installed).Update.Digest, "Prefer the renamed asset when both names are available.");
+            string release = ReleaseDocument(Project, digest);
+            string unexpected = release.Replace("Zoom-Phone-Helper.exe", "Zoom-Helper.exe");
+            Assert.Throws<InvalidDataException>(() => Read(unexpected, installed), "Reject a differently named executable.");
 
-            string legacy = ReleaseDocument(Project, legacyDigest).Replace("Zoom-Phone-Helper.exe", "Zoom-Helper.exe");
-            Assert.Equal(legacyDigest, Read(legacy, installed).Update.Digest, "Accept releases that use the legacy asset name.");
-
-            string duplicate = both.Replace("Zoom-Helper.exe", "Zoom-Phone-Helper.exe");
-            Assert.Throws<InvalidDataException>(() => Read(duplicate, installed), "Require a unique asset for the chosen name.");
+            string duplicate = release.Replace("]}", "," + ReleaseAsset(Project, digest) + "]}");
+            Assert.Throws<InvalidDataException>(() => Read(duplicate, installed), "Require a unique official asset.");
         }
 
-        private static void UpdateDialogEntryPoints()
+        private static void UpdateDialogEntryPoints(Window window)
         {
-            Window window = Program.Load<Window>("Directory.xaml");
-            try
-            {
-                var dialogs = new DialogHost(window);
-                var notice = (Button)window.FindName("PatchUpdateNotice");
-                var dialogContent = (ContentControl)window.FindName("DialogContent");
-                string release = ReleaseDocument(Project, new string('a', 64));
-                release = release.Replace("{\"tag_name\"", "{\"body\":\"### Changes\\n\\n- **Fixed** a bug.\",\"tag_name\"");
-                var candidate = Read(release, new Version(2, 10, 9, 0));
-                var prompt = new UpdatePrompt(window, dialogs, () => false, () => { },
-                    () => { throw new InvalidOperationException("Startup must not install an update."); }, () => candidate);
+            var dialogs = new DialogHost(window);
+            var notice = (Button)window.FindName("PatchUpdateNotice");
+            var dialogContent = (ContentControl)window.FindName("DialogContent");
+            string release = ReleaseDocument(Project, new string('a', 64));
+            release = release.Replace("{\"tag_name\"", "{\"body\":\"### Changes\\n\\n- **Fixed** a bug.\",\"tag_name\"");
+            var candidate = Read(release, new Version(2, 10, 9, 0));
+            var prompt = new UpdatePrompt(window, dialogs, () => false, () => { },
+                () => { throw new InvalidOperationException("Startup must not install an update."); }, () => candidate);
 
-                TestRunner.Wait(prompt.Check(false));
-                Assert.Equal(Visibility.Visible, notice.Visibility, "A patch shows the inline action.");
-                Assert.True(!dialogs.IsOpen, "A normal patch does not open a dialog.");
+            TestRunner.Wait(prompt.Check(false));
+            Assert.Equal(Visibility.Visible, notice.Visibility, "A patch shows the inline action.");
+            Assert.True(!dialogs.IsOpen, "A normal patch does not open a dialog.");
 
-                notice.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                var patchDialog = (FrameworkElement)dialogContent.Content;
-                Assert.True(patchDialog != null, "The patch notice opens a confirmation dialog.");
-                Assert.Equal(Localize.Get("UpdateAvailableTitle"), ((TextBlock)patchDialog.FindName("ReleaseTitle")).Text,
-                    "The patch dialog names the available update.");
-                Assert.Equal("Update", ((Button)patchDialog.FindName("AcceptRelease")).Content,
-                    "The primary action is labeled Update.");
-                Assert.Equal(2, ((FlowDocumentScrollViewer)patchDialog.FindName("NotesBody")).Document.Blocks.Count,
-                    "The dialog shows the patch notes before the download.");
-                dialogs.Close();
+            notice.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            var patchDialog = (FrameworkElement)dialogContent.Content;
+            Assert.True(patchDialog != null, "The patch notice opens a confirmation dialog.");
+            Assert.Equal(Localize.Get("UpdateAvailableTitle"), ((TextBlock)patchDialog.FindName("ReleaseTitle")).Text,
+                "The patch dialog names the available update.");
+            Assert.Equal("Update", ((Button)patchDialog.FindName("AcceptRelease")).Content,
+                "The primary action is labeled Update.");
+            Assert.Equal(2, ((FlowDocumentScrollViewer)patchDialog.FindName("NotesBody")).Document.Blocks.Count,
+                "The dialog shows the patch notes before the download.");
+            dialogs.Close();
 
-                TestRunner.Wait(prompt.Check(true));
-                Assert.True(dialogs.IsOpen, "Manually checking opens the patch dialog immediately.");
-                dialogs.Close();
+            TestRunner.Wait(prompt.Check(true));
+            Assert.True(dialogs.IsOpen, "Manually checking opens the patch dialog immediately.");
+            dialogs.Close();
 
-                candidate = Read(release, candidate.Version);
-                TestRunner.Wait(prompt.Check(true));
-                var currentDialog = (FrameworkElement)dialogContent.Content;
-                Assert.Equal("Update", ((TextBlock)currentDialog.FindName("NoticeTitle")).Text,
-                    "The update check result uses the short dialog title.");
-                dialogs.Close();
+            candidate = Read(release, candidate.Version);
+            TestRunner.Wait(prompt.Check(true));
+            var currentDialog = (FrameworkElement)dialogContent.Content;
+            Assert.Equal("Update", ((TextBlock)currentDialog.FindName("NoticeTitle")).Text,
+                "The update check result uses the short dialog title.");
+            dialogs.Close();
 
-                candidate = Read(release, new Version(2, 9, 0, 0));
-                dialogs.Notify("Active dialog", "Complete the current action first.");
-                object activeDialog = dialogContent.Content;
-                TestRunner.Wait(prompt.Check(false));
-                Assert.Equal(activeDialog, dialogContent.Content, "An active dialog stays in place.");
-                dialogs.Close();
-                TestRunner.Wait(window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle).Task);
-                var updateDialog = (FrameworkElement)dialogContent.Content;
-                Assert.True(updateDialog != null, "The important update opens after the active dialog closes.");
-                Assert.Equal(Localize.Get("ImportantUpdateTitle"), ((TextBlock)updateDialog.FindName("ReleaseTitle")).Text,
-                    "Important updates have a dedicated dialog.");
-                Assert.Equal(2, ((FlowDocumentScrollViewer)updateDialog.FindName("NotesBody")).Document.Blocks.Count,
-                    "The update dialogue formats the heading and list from GitHub.");
-                Assert.Equal(Visibility.Collapsed, notice.Visibility, "The important update uses the dialog.");
+            candidate = Read(release, new Version(2, 9, 0, 0));
+            dialogs.Notify("Active dialog", "Complete the current action first.");
+            object activeDialog = dialogContent.Content;
+            TestRunner.Wait(prompt.Check(false));
+            Assert.Equal(activeDialog, dialogContent.Content, "An active dialog stays in place.");
+            dialogs.Close();
+            TestRunner.Wait(window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle).Task);
+            var updateDialog = (FrameworkElement)dialogContent.Content;
+            Assert.True(updateDialog != null, "The important update opens after the active dialog closes.");
+            Assert.Equal(Localize.Get("ImportantUpdateTitle"), ((TextBlock)updateDialog.FindName("ReleaseTitle")).Text,
+                "Important updates have a dedicated dialog.");
+            Assert.Equal(2, ((FlowDocumentScrollViewer)updateDialog.FindName("NotesBody")).Document.Blocks.Count,
+                "The update dialogue formats the heading and list from GitHub.");
+            Assert.Equal(Visibility.Collapsed, notice.Visibility, "The important update uses the dialog.");
 
-                dialogs.Close();
-                var picker = new Border();
-                dialogs.Show(picker, null, allowsUpdate: true);
-                TestRunner.Wait(prompt.Check(false));
-                Assert.True(!ReferenceEquals(picker, dialogContent.Content), "The startup picker can show an important update.");
-                dialogs.Close();
-                Assert.Equal(picker, dialogContent.Content, "Dismissing the update restores the startup picker.");
-            }
-            finally { window.Close(); }
+            dialogs.Close();
+            var picker = new Border();
+            dialogs.Show(picker, null, allowsUpdate: true);
+            TestRunner.Wait(prompt.Check(false));
+            Assert.True(!ReferenceEquals(picker, dialogContent.Content), "The startup picker can show an important update.");
+            dialogs.Close();
+            Assert.Equal(picker, dialogContent.Content, "Dismissing the update restores the startup picker.");
         }
 
-        private static void DownloadProgress()
+        private static void DownloadProgress(Window window)
         {
-            Window window = Program.Load<Window>("Directory.xaml");
-            try
-            {
-                var dialogs = new DialogHost(window);
-                var dialogContent = (ContentControl)window.FindName("DialogContent");
-                var installation = new TaskCompletionSource<bool>();
-                Action<string> showStatus = null;
-                int installRequests = 0;
-                var version = new Version(2, 11, 0, 3);
-                string downloading = Localize.Format("UpdateDownloading", version);
-                ReleaseInfoDialog.Show(dialogs, Localize.Get("UpdateAvailableTitle"), "", version, "- New release",
-                    status =>
-                    {
-                        installRequests++;
-                        showStatus = status;
-                        status(downloading);
-                        return installation.Task;
-                    });
+            var dialogs = new DialogHost(window);
+            var dialogContent = (ContentControl)window.FindName("DialogContent");
+            var installation = new TaskCompletionSource<bool>();
+            Action<string> showStatus = null;
+            int installRequests = 0;
+            var version = new Version(2, 11, 0, 3);
+            string downloading = Localize.Format("UpdateDownloading", version);
+            ReleaseInfoDialog.Show(dialogs, Localize.Get("UpdateAvailableTitle"), "", version, "- New release",
+                status =>
+                {
+                    installRequests++;
+                    showStatus = status;
+                    status(downloading);
+                    return installation.Task;
+                });
 
-                var view = (FrameworkElement)dialogContent.Content;
-                var accept = (Button)view.FindName("AcceptRelease");
-                var cancel = (Button)view.FindName("CancelRelease");
-                var progress = (FrameworkElement)view.FindName("UpdateProgress");
-                var bar = (ProgressBar)view.FindName("DownloadProgressBar");
-                var statusText = (TextBlock)view.FindName("UpdateProgressText");
-                Assert.Equal(Visibility.Collapsed, progress.Visibility, "Progress is hidden before confirmation.");
-                accept.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                Assert.Equal(Visibility.Visible, progress.Visibility, "Progress appears when the download starts.");
-                Assert.True(bar.IsIndeterminate && !accept.IsEnabled && !cancel.IsEnabled,
-                    "The download animates the bar and prevents duplicate actions.");
-                accept.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                Assert.Equal(1, installRequests, "A repeated click cannot start a second download.");
-                Assert.Equal(downloading, statusText.Text, "The dialog explains what the progress bar represents.");
-                Assert.Equal(view, dialogContent.Content, "The release notes remain in the same dialog.");
+            var view = (FrameworkElement)dialogContent.Content;
+            var accept = (Button)view.FindName("AcceptRelease");
+            var cancel = (Button)view.FindName("CancelRelease");
+            var progress = (FrameworkElement)view.FindName("UpdateProgress");
+            var bar = (ProgressBar)view.FindName("DownloadProgressBar");
+            var statusText = (TextBlock)view.FindName("UpdateProgressText");
+            Assert.Equal(Visibility.Collapsed, progress.Visibility, "Progress is hidden before confirmation.");
+            accept.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.Equal(Visibility.Visible, progress.Visibility, "Progress appears when the download starts.");
+            Assert.True(bar.IsIndeterminate && !accept.IsEnabled && !cancel.IsEnabled,
+                "The download animates the bar and prevents duplicate actions.");
+            accept.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.Equal(1, installRequests, "A repeated click cannot start a second download.");
+            Assert.Equal(downloading, statusText.Text, "The dialog explains what the progress bar represents.");
+            Assert.Equal(view, dialogContent.Content, "The release notes remain in the same dialog.");
 
-                string restarting = Localize.Get("UpdateRestarting");
-                showStatus(restarting);
-                Assert.Equal(restarting, statusText.Text, "The progress status changes when preparing to restart.");
-                installation.SetResult(true);
-            }
-            finally { window.Close(); }
+            string restarting = Localize.Get("UpdateRestarting");
+            showStatus(restarting);
+            Assert.Equal(restarting, statusText.Text, "The progress status changes when preparing to restart.");
+            installation.SetResult(true);
         }
 
         private static void RenameTimeout()
@@ -265,16 +252,15 @@ namespace ZoomHelper.Tests
                 return GitHubUpdate.ReadRelease(stream, new Uri(Project), installed);
         }
 
-        private static string ReleaseDocument(string downloadProject, string digest, string legacyDigest = null)
+        private static string ReleaseDocument(string downloadProject, string digest)
         {
-            string assets = ReleaseAsset(downloadProject, "Zoom-Phone-Helper.exe", digest);
-            if (legacyDigest != null)
-                assets += "," + ReleaseAsset(downloadProject, "Zoom-Helper.exe", legacyDigest);
+            string assets = ReleaseAsset(downloadProject, digest);
             return "{\"tag_name\":\"" + Tag + "\",\"draft\":false,\"prerelease\":false,\"assets\":[" + assets + "]}";
         }
 
-        private static string ReleaseAsset(string downloadProject, string name, string digest)
+        private static string ReleaseAsset(string downloadProject, string digest)
         {
+            const string name = "Zoom-Phone-Helper.exe";
             return "{\"name\":\"" + name + "\",\"size\":111104,\"digest\":\"sha256:" + digest + "\"," +
                 "\"browser_download_url\":\"" + downloadProject + "/releases/download/" + Tag + "/" + name + "\"}";
         }

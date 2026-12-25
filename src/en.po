@@ -326,8 +326,8 @@ msgid "Matching contacts"
 msgstr "Matching contacts"
 
 msgctxt "FoundPartialList"
-msgid "Zoom window found · Only part of the participant list is visible."
-msgstr "Zoom window found · Only part of the participant list is visible."
+msgid "Zoom window found · Could not read the full participant list."
+msgstr "Zoom window found · Could not read the full participant list."
 
 #, csharp-format
 msgctxt "FoundPhoneParticipants"
@@ -497,8 +497,8 @@ msgid "open the rename dialog"
 msgstr "open the rename dialog"
 
 msgctxt "PartialParticipantList"
-msgid "Only part of the Zoom participant list is visible."
-msgstr "Only part of the Zoom participant list is visible."
+msgid "The Zoom participant list could not be read in full."
+msgstr "The Zoom participant list could not be read in full."
 
 msgctxt "ParticipantOptionsMissing"
 msgid "The options button was not found in the dial-in participant's row."
@@ -586,8 +586,8 @@ msgid "Rename"
 msgstr "Rename"
 
 msgctxt "RenameCommandNotAccessible"
-msgid "Windows does not expose Rename through UI Automation or Active Accessibility."
-msgstr "Windows does not expose Rename through UI Automation or Active Accessibility."
+msgid "The Rename command is unavailable in the Zoom participant menu."
+msgstr "The Rename command is unavailable in the Zoom participant menu."
 
 #, csharp-format
 msgctxt "RenameControlUnavailable"
@@ -621,8 +621,12 @@ msgid "Zoom has not confirmed the rename in the participant list yet."
 msgstr "Zoom has not confirmed the rename in the participant list yet."
 
 msgctxt "RenamePartialList"
-msgid "Only part of the participant list is visible, so the match cannot be verified."
-msgstr "Only part of the participant list is visible, so the match cannot be verified."
+msgid "The participant list is incomplete, so the match cannot be verified."
+msgstr "The participant list is incomplete, so the match cannot be verified."
+
+msgctxt "ShowPhoneParticipant"
+msgid "Caller matched. Scroll to their row in Zoom to rename them."
+msgstr "Caller matched. Scroll to their row in Zoom to rename them."
 
 msgctxt "RenameProfile"
 msgid "Rename profile"
@@ -898,8 +902,8 @@ msgid "Windows could not start the updater. Error {0}."
 msgstr "Windows could not start the updater. Error {0}."
 
 msgctxt "EmbeddedReleaseNotes"
-msgid "### Contacts\n\n- Click the copy icon next to a name or select a contact and press **Ctrl+C**. A check mark confirms that the full name was copied without the phone number.\n- The search bar now sits directly below the contact list, above the contact buttons."
-msgstr "### Contacts\n\n- Click the copy icon next to a name or select a contact and press **Ctrl+C**. A check mark confirms that the full name was copied without the phone number.\n- The search bar now sits directly below the contact list, above the contact buttons."
+msgid "### Zoom participants\n\n- The helper checks entries beyond the visible part of the list without scrolling. Automatic renaming requires a complete list and a unique match.\n- A caller without a matching contact no longer counts as a conflict.\n- Tests with a simulated meeting detected a late caller in row 101. We have yet to verify this in a live Zoom meeting.\n\n### Profiles\n\n- Profiles now require four digits per contact and the current file format. Back up older profiles before updating. Zoom can still show just three digits for matching."
+msgstr "### Zoom participants\n\n- The helper checks entries beyond the visible part of the list without scrolling. Automatic renaming requires a complete list and a unique match.\n- A caller without a matching contact no longer counts as a conflict.\n- Tests with a simulated meeting detected a late caller in row 101. We have yet to verify this in a live Zoom meeting.\n\n### Profiles\n\n- Profiles now require four digits per contact and the current file format. Back up older profiles before updating. Zoom can still show just three digits for matching."
 
 msgctxt "UpdateReleaseNotReachable"
 msgid "GitHub could not deliver the release (HTTP 404). Automatic updates need a publicly accessible release."

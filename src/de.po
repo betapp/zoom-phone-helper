@@ -326,8 +326,8 @@ msgid "Matching contacts"
 msgstr "Passende Kontakte"
 
 msgctxt "FoundPartialList"
-msgid "Zoom window found · Only part of the participant list is visible."
-msgstr "Zoom-Fenster gefunden · Die Teilnehmerliste ist nur teilweise sichtbar."
+msgid "Zoom window found · Could not read the full participant list."
+msgstr "Zoom-Fenster gefunden · Die Teilnehmerliste konnte nicht vollständig gelesen werden."
 
 #, csharp-format
 msgctxt "FoundPhoneParticipants"
@@ -497,8 +497,8 @@ msgid "open the rename dialog"
 msgstr "Umbenennen-Dialog öffnen"
 
 msgctxt "PartialParticipantList"
-msgid "Only part of the Zoom participant list is visible."
-msgstr "Die Zoom-Teilnehmerliste ist nur teilweise sichtbar."
+msgid "The Zoom participant list could not be read in full."
+msgstr "Die Zoom-Teilnehmerliste konnte nicht vollständig gelesen werden."
 
 msgctxt "ParticipantOptionsMissing"
 msgid "The options button was not found in the dial-in participant's row."
@@ -586,8 +586,8 @@ msgid "Rename"
 msgstr "Umbenennen"
 
 msgctxt "RenameCommandNotAccessible"
-msgid "Windows does not expose Rename through UI Automation or Active Accessibility."
-msgstr "Windows liefert „Umbenennen“ weder über UI Automation noch über Active Accessibility."
+msgid "The Rename command is unavailable in the Zoom participant menu."
+msgstr "Im Zoom-Teilnehmermenü ist „Umbenennen“ nicht verfügbar."
 
 #, csharp-format
 msgctxt "RenameControlUnavailable"
@@ -621,8 +621,12 @@ msgid "Zoom has not confirmed the rename in the participant list yet."
 msgstr "Zoom hat die Umbenennung in der Teilnehmerliste noch nicht bestätigt."
 
 msgctxt "RenamePartialList"
-msgid "Only part of the participant list is visible, so the match cannot be verified."
-msgstr "Die Teilnehmerliste ist nur teilweise sichtbar. Die Zuordnung lässt sich nicht eindeutig prüfen."
+msgid "The participant list is incomplete, so the match cannot be verified."
+msgstr "Die Teilnehmerliste ist unvollständig. Die Zuordnung lässt sich nicht eindeutig prüfen."
+
+msgctxt "ShowPhoneParticipant"
+msgid "Caller matched. Scroll to their row in Zoom to rename them."
+msgstr "Kontakt erkannt. Scrolle zum Umbenennen in Zoom zu seiner Zeile."
 
 msgctxt "RenameProfile"
 msgid "Rename profile"
@@ -898,8 +902,8 @@ msgid "Windows could not start the updater. Error {0}."
 msgstr "Windows konnte das Update-Programm nicht starten. Fehler {0}."
 
 msgctxt "EmbeddedReleaseNotes"
-msgid "### Contacts\n\n- Click the copy icon next to a name or select a contact and press **Ctrl+C**. A check mark confirms that the full name was copied without the phone number.\n- The search bar now sits directly below the contact list, above the contact buttons."
-msgstr "### Kontakte\n\n- Klicke auf das Kopiersymbol neben dem Namen oder wähle einen Kontakt aus und drücke **Strg+C**. Ein Häkchen bestätigt, dass der vollständige Name ohne Telefonnummer kopiert wurde.\n- Die Suchleiste steht jetzt direkt unter der Kontaktliste, über den Schaltflächen für die Kontakte."
+msgid "### Zoom participants\n\n- The helper checks entries beyond the visible part of the list without scrolling. Automatic renaming requires a complete list and a unique match.\n- A caller without a matching contact no longer counts as a conflict.\n- Tests with a simulated meeting detected a late caller in row 101. We have yet to verify this in a live Zoom meeting.\n\n### Profiles\n\n- Profiles now require four digits per contact and the current file format. Back up older profiles before updating. Zoom can still show just three digits for matching."
+msgstr "### Zoom-Teilnehmer\n\n- Der Helper prüft auch Einträge außerhalb des sichtbaren Listenbereichs, ohne zu scrollen. Automatisch umbenannt wird nur bei vollständiger Liste und eindeutiger Zuordnung.\n- Ein Anrufer ohne passenden Kontakt zählt nicht mehr als Konflikt.\n- Im Simulator hat der Helper einen späten Anrufer in Zeile 101 erkannt. Die Prüfung in einem echten Zoom-Meeting steht noch aus.\n\n### Profile\n\n- Profile benötigen das aktuelle Dateiformat und vier Endziffern pro Kontakt. Sichere ältere Profile vor dem Update. Zeigt Zoom nur drei Ziffern an, kann der Helper diese weiterhin für die Zuordnung nutzen."
 
 msgctxt "UpdateReleaseNotReachable"
 msgid "GitHub could not deliver the release (HTTP 404). Automatic updates need a publicly accessible release."

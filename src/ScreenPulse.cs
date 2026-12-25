@@ -101,6 +101,7 @@ namespace ZoomHelper
             ((BlurEffect)border.Effect).Radius = (GlowPadding - 1) * Math.Min(x, y);
 
             var animation = new DoubleAnimationUsingKeyFrames();
+            Timeline.SetDesiredFrameRate(animation, 30);
             animation.KeyFrames.Add(new LinearDoubleKeyFrame(0.9, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(180))));
             animation.KeyFrames.Add(new LinearDoubleKeyFrame(0, KeyTime.FromTimeSpan(Duration)));
             border.BeginAnimation(UIElement.OpacityProperty, animation);

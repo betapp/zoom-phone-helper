@@ -15,14 +15,14 @@ namespace ZoomHelper.Tests
         internal static void Run()
         {
             TestRunner.Run("Workspace actions share a size and the active tab joins its panel", WorkspaceLayout);
-            TestRunner.Run("Contact list puts recognized contacts first and preserves selection", RecognizedContacts);
+            TestRunner.RunWindow("Contact list puts recognized contacts first and preserves selection", RecognizedContacts);
             TestRunner.Run("Copy uses the clicked or selected contact's full name and handles a busy clipboard", CopyContactName);
             TestRunner.Run("First launch shows profile creation and writes nothing before save", FirstLaunch);
             TestRunner.Run("Profile picker opens in English and applies each profile's options", ProfileSwitch);
             TestRunner.Run("Each embedded catalog supplies labels and format placeholders", Languages);
             TestRunner.Run("Help opens from the menu and F1, and About shows the developer handle", HelpMenu);
-            TestRunner.Run("Contact editor requires four digits for a new contact", FourDigitEditor);
-            TestRunner.Run("A mocked Zoom dialog reveals a complete number in the selected conflict", ReadConflictNumber);
+            TestRunner.RunWindow("Contact editor requires four digits when creating and editing", FourDigitEditor);
+            TestRunner.RunWindow("A mocked Zoom dialog reveals a complete number in the selected conflict", ReadConflictNumber);
         }
 
         private static void WorkspaceLayout()
@@ -35,10 +35,7 @@ namespace ZoomHelper.Tests
                 body.Visibility = Visibility.Visible;
                 window.Width = window.MinWidth;
                 window.Height = window.MinHeight;
-                window.Opacity = 0;
-                window.ShowActivated = false;
-                window.ShowInTaskbar = false;
-                window.Show();
+                TestRunner.ShowHidden(window);
                 var tabs = (TabControl)window.FindName("WorkspaceTabs");
                 var contacts = (TabItem)window.FindName("ContactsTab");
                 var log = (TabItem)window.FindName("ZoomLogTab");
@@ -88,50 +85,62 @@ namespace ZoomHelper.Tests
             }
         }
 
-        private static void RecognizedContacts()
+        private static void RecognizedContacts(Window window)
         {
-            Window window = Program.Load<Window>("Directory.xaml");
-            try
-            {
-                var adler = new Contact("031", "Zoe Adler");
-                var bauer = new Contact("222", "Emil Bauer");
-                var clasen = new Contact("222", "Daria Clasen");
-                var lehmann = new Contact("005", "Mia Lehmann");
-                var zimmer = new Contact("009", "Ada Zimmer");
-                var contacts = new List<Contact> { zimmer, clasen, adler, lehmann, bauer };
-                var list = new ContactListView(window);
-                var state = new ZoomContactPresence();
-                var results = (ListBox)window.FindName("Results");
-                var search = (TextBox)window.FindName("Search");
-                search.TextChanged += delegate { list.Refresh(contacts, state.GetPresence, true); };
-                list.Refresh(contacts, state.GetPresence, true);
-                AssertOrder(results, adler, bauer, clasen, lehmann, zimmer);
-                results.SelectedItem = results.Items[2];
+            var adler = new Contact("1031", "Zoe Adler");
+            var bauer = new Contact("1222", "Emil Bauer");
+            var clasen = new Contact("1222", "Daria Clasen");
+            var lehmann = new Contact("1005", "Mia Lehmann");
+            var zimmer = new Contact("1009", "Ada Zimmer");
+            var contacts = new List<Contact> { zimmer, clasen, adler, lehmann, bauer };
+            var list = new ContactListView(window);
+            var state = new ZoomContactPresence();
+            var results = (ListBox)window.FindName("Results");
+            var search = (TextBox)window.FindName("Search");
+            search.TextChanged += delegate { list.Refresh(contacts, state.GetPresence, true); };
+            list.Refresh(contacts, state.GetPresence, true);
+            AssertOrder(results, adler, bauer, clasen, lehmann, zimmer);
+            results.SelectedItem = results.Items[2];
 
-                var scan = ZoomTests.Scan(true, "49***009", "49***222", "49***005");
-                state.ApplyManualScan(contacts, ZoomContactMatch.Build(scan, contacts));
-                list.UpdatePresence(state.GetPresence);
-                AssertOrder(results, lehmann, zimmer, adler, bauer, clasen);
-                Assert.Equal(clasen, list.Selected, "A reordered list keeps the selected contact.");
-                Assert.Equal(ContactPresence.Online, state.GetPresence(bauer), "Ambiguous suffix is online only.");
+            var scan = ZoomTests.Scan(true, "49***009", "49***222", "49***005");
+            state.ApplyManualScan(contacts, ZoomContactMatch.Build(scan, contacts));
+            list.UpdatePresence(state.GetPresence);
+            AssertOrder(results, lehmann, zimmer, adler, bauer, clasen);
+            Assert.Equal(clasen, list.Selected, "A reordered list keeps the selected contact.");
+            Assert.Equal(ContactPresence.Online, state.GetPresence(bauer), "Ambiguous suffix is online only.");
 
-                object source = results.ItemsSource;
-                ContactRow topRow = results.Items.Cast<ContactRow>().First();
-                state.Confirm(zimmer, scan.Participants[0], null);
-                list.UpdatePresence(state.GetPresence);
-                Assert.True(ReferenceEquals(source, results.ItemsSource), "A rename within the recognized group does not replace the list.");
+            object source = results.ItemsSource;
+            ContactRow topRow = results.Items.Cast<ContactRow>().First();
+            state.Confirm(zimmer, scan.Participants[0], null);
+            list.UpdatePresence(state.GetPresence);
+            Assert.True(ReferenceEquals(source, results.ItemsSource), "A rename within the recognized group does not replace the list.");
 
-                state.ClearObservations();
-                list.UpdatePresence(state.GetPresence);
-                AssertOrder(results, zimmer, adler, bauer, clasen, lehmann);
-                Assert.True(results.Items.Contains(topRow), "Status changes reuse the existing filtered contact rows.");
+            state.ClearObservations();
+            list.UpdatePresence(state.GetPresence);
+            AssertOrder(results, zimmer, adler, bauer, clasen, lehmann);
+            Assert.True(results.Items.Contains(topRow), "Status changes reuse the existing filtered contact rows.");
 
-                search.Text = "ad";
-                AssertOrder(results, zimmer, adler);
-                search.Text = "00";
-                AssertOrder(results, zimmer, lehmann);
-            }
-            finally { window.Close(); }
+            search.Text = "ad";
+            AssertOrder(results, zimmer, adler);
+            var hidden = ZoomTests.Scan(true, "49***005");
+            state.ApplyManualScan(contacts, ZoomContactMatch.Build(hidden, contacts));
+            list.UpdatePresence(state.GetPresence);
+            search.Text = "00";
+            AssertOrder(results, lehmann, zimmer);
+            Assert.True(ReferenceEquals(topRow, results.Items[0]), "Filters reuse rows and reveal updated presence.");
+            state.ClearObservations();
+            list.UpdatePresence(state.GetPresence);
+            AssertOrder(results, zimmer, lehmann);
+
+            results.SelectedIndex = 0;
+            var edited = new Contact("1009", "Lin Adler", zimmer.Id);
+            contacts = new List<Contact> { lehmann, edited };
+            list.Refresh(contacts, state.GetPresence, true);
+            Assert.Equal(edited, list.Selected, "A replacement contact retains selection by ID.");
+            search.Text = "zimmer";
+            Assert.Equal(0, results.Items.Count, "Replacing the directory drops cached names.");
+            search.Text = "lin";
+            AssertOrder(results, edited);
         }
 
         private static void CopyContactName()
@@ -155,10 +164,7 @@ namespace ZoomHelper.Tests
                 Window window = main.Window;
                 try
                 {
-                    window.Opacity = 0;
-                    window.ShowActivated = false;
-                    window.ShowInTaskbar = false;
-                    window.Show();
+                    TestRunner.ShowHidden(window);
                     main.Start(folder.Path);
                     Click((Button)Dialog(window).FindName("OpenProfile"));
                     window.UpdateLayout();
@@ -358,63 +364,60 @@ namespace ZoomHelper.Tests
             }
         }
 
-        private static void FourDigitEditor()
+        private static void FourDigitEditor(Window window)
         {
-            Window window = Program.Load<Window>("Directory.xaml");
-            try
-            {
-                var dialogs = new DialogHost(window);
-                Contact saved = null;
-                ContactEditor.Show(dialogs, null, contact => saved = contact);
-                var view = Dialog(window);
-                var digits = (TextBox)view.FindName("Suffix");
-                ((TextBox)view.FindName("ContactName")).Text = "Ada Zimmer";
-                digits.Text = "007";
-                Click((Button)view.FindName("Save"));
-                Assert.True(saved == null && ((TextBlock)view.FindName("Validation")).Visibility == Visibility.Visible,
-                    "New contacts require four digits.");
+            var dialogs = new DialogHost(window);
+            Contact saved = null;
+            ContactEditor.Show(dialogs, null, contact => saved = contact);
+            var view = Dialog(window);
+            var digits = (TextBox)view.FindName("Suffix");
+            ((TextBox)view.FindName("ContactName")).Text = "Ada Zimmer";
+            digits.Text = "007";
+            Click((Button)view.FindName("Save"));
+            Assert.True(saved == null && ((TextBlock)view.FindName("Validation")).Visibility == Visibility.Visible,
+                "New contacts require four digits.");
 
-                digits.Text = "0007";
-                Click((Button)view.FindName("Save"));
-                Assert.Equal("0007", saved.Suffix, "A new zero-prefixed suffix is stored as a string.");
+            digits.Text = "0007";
+            Click((Button)view.FindName("Save"));
+            Assert.Equal("0007", saved.Suffix, "A new zero-prefixed suffix is stored as a string.");
 
-                ContactEditor.Show(dialogs, new Contact("007", "Zoe Adler"), contact => saved = contact);
-                Click((Button)Dialog(window).FindName("Save"));
-                Assert.Equal("007", saved.Suffix, "Editing a legacy contact does not invent a fourth digit.");
-            }
-            finally { window.Close(); }
+            Contact existing = saved;
+            ContactEditor.Show(dialogs, existing, contact => saved = contact);
+            var edit = Dialog(window);
+            ((TextBox)edit.FindName("Suffix")).Text = "007";
+            Click((Button)edit.FindName("Save"));
+            Assert.True(ReferenceEquals(existing, saved), "Editing also requires four digits.");
+            ((TextBox)edit.FindName("Suffix")).Text = "1234";
+            Click((Button)edit.FindName("Save"));
+            Assert.Equal("1234", saved.Suffix, "A valid edit updates the number.");
+            Assert.Equal(existing.Id, saved.Id, "An edit preserves the contact ID.");
         }
 
-        private static void ReadConflictNumber()
+        private static void ReadConflictNumber(Window window)
         {
-            Window window = Program.Load<Window>("Directory.xaml");
-            try
-            {
-                var windowHandle = new WindowInteropHelper(window).EnsureHandle();
-                var scan = new ZoomParticipantScan { Status = "Mock participant list" };
-                scan.Participants.Add(new ZoomParticipant(null, windowHandle, ZoomPhoneNumber.Read("49***007")));
-                var contacts = new List<Contact> { new Contact("1007", "Ada Zimmer"), new Contact("2007", "Zoe Adler") };
-                ZoomPhoneNumber result = ZoomPhoneNumber.Read("+49 (111) 1007");
-                var panel = new ZoomConflictPanel(new DialogHost(window), contacts, _ => false,
-                    (contact, participant, renameResult) => { }, _ => { }, _ => { },
-                    read: () => scan, readOpenDialogNumber: _ => result);
-                TestRunner.Wait(panel.Show());
+            var windowHandle = new WindowInteropHelper(window).EnsureHandle();
+            var scan = new ZoomParticipantScan { Status = "Mock participant list" };
+            scan.Participants.Add(new ZoomParticipant(null, windowHandle, ZoomPhoneNumber.Read("49***007")));
+            var contacts = new List<Contact> { new Contact("1007", "Ada Zimmer"), new Contact("2007", "Zoe Adler") };
+            ZoomPhoneNumber result = ZoomPhoneNumber.Read("+49 (111) 1007");
+            var panel = new ZoomConflictPanel(new DialogHost(window), contacts, _ => false,
+                (contact, participant, renameResult) => { }, _ => { }, _ => { },
+                read: () => scan, readOpenDialogNumber: _ => result);
+            TestRunner.Wait(panel.Show());
 
-                var view = Dialog(window);
-                var numbers = (ListBox)view.FindName("ConflictNumbers");
-                var button = (Button)view.FindName("ReadConflictNumber");
-                var row = (ZoomConflictRow)numbers.SelectedItem;
-                Assert.Equal("49***007", row.Number, "The selected conflict initially shows the mask.");
-                Assert.True(button.IsEnabled && button.Visibility == Visibility.Visible, "The number can be read from an open dialog.");
-                TestRunner.Wait(panel.ReadNumber());
-                Assert.Equal("+49 (111) 1007", row.Number, "Show the complete number with its formatting.");
-                Assert.Equal(row, (ZoomConflictRow)numbers.SelectedItem, "Reading the number keeps the selected conflict.");
+            var view = Dialog(window);
+            var numbers = (ListBox)view.FindName("ConflictNumbers");
+            var button = (Button)view.FindName("ReadConflictNumber");
+            var row = (ZoomConflictRow)numbers.SelectedItem;
+            Assert.Equal("49***007", row.Number, "The selected conflict initially shows the mask.");
+            Assert.True(button.IsEnabled && button.Visibility == Visibility.Visible, "The number can be read from an open dialog.");
+            TestRunner.Wait(panel.ReadNumber());
+            Assert.Equal("+49 (111) 1007", row.Number, "Show the complete number with its formatting.");
+            Assert.Equal(row, (ZoomConflictRow)numbers.SelectedItem, "Reading the number keeps the selected conflict.");
 
-                result = null;
-                TestRunner.Wait(panel.ReadNumber());
-                Assert.Equal("49***007", row.Number, "A missing Zoom number clears the prior revealed value.");
-            }
-            finally { window.Close(); }
+            result = null;
+            TestRunner.Wait(panel.ReadNumber());
+            Assert.Equal("49***007", row.Number, "A missing Zoom number clears the prior revealed value.");
         }
 
         private static FrameworkElement Dialog(Window window)

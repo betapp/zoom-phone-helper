@@ -20,19 +20,17 @@ namespace ZoomHelper
         private readonly Action<Contact, ZoomParticipant, ZoomRenameResult> reportRename;
         private readonly Action<bool> reportChecking;
         private readonly Action<ZoomParticipantScan, List<ZoomContactMatch>> reportScan;
-        private readonly Func<ZoomParticipantScan> read;
         private List<ZoomContactMatch> rows = new List<ZoomContactMatch>();
 
         internal ZoomScanPanel(DialogHost dialogs, string profile, List<Contact> contacts,
             Action<Contact, ZoomParticipant, ZoomRenameResult> reportRename, Action<bool> reportChecking,
-            Action<ZoomParticipantScan, List<ZoomContactMatch>> reportScan, Func<ZoomParticipantScan> read = null)
+            Action<ZoomParticipantScan, List<ZoomContactMatch>> reportScan)
         {
             this.dialogs = dialogs;
-            this.contacts = ContactSearch.Find(contacts, "");
+            this.contacts = ContactSearch.OrderByName(contacts).ToList();
             this.reportRename = reportRename;
             this.reportChecking = reportChecking;
             this.reportScan = reportScan;
-            this.read = read ?? ZoomParticipantScan.Read;
             view = Program.Load<Border>("ZoomScan.xaml");
             ((TextBlock)view.FindName("ProfileLabel")).Text = Localize.Format("CurrentProfile", profile);
             status = (TextBlock)view.FindName("ScanStatus");
@@ -42,7 +40,10 @@ namespace ZoomHelper
             useDialog = (Button)view.FindName("ApplyOpenDialog");
             close = (Button)view.FindName("CloseScan");
             refresh.Click += async delegate { await Refresh(); };
-            apply.Click += async delegate { await Apply(rows.Where(row => row.Target != null), false); };
+            apply.Click += async delegate
+            {
+                await Apply(rows.Where(row => row.Target != null).OrderBy(row => row.Target.IsOffscreen), false);
+            };
             useDialog.Click += async delegate
             {
                 var selected = results.SelectedItem as ZoomContactMatch;
@@ -67,7 +68,7 @@ namespace ZoomHelper
             reportChecking(true);
             try
             {
-                ZoomParticipantScan scan = await Task.Run(read);
+                ZoomParticipantScan scan = await Task.Run(() => ZoomParticipantScan.Read());
                 rows = ZoomContactMatch.Build(scan, contacts);
                 reportScan(scan, rows);
                 results.ItemsSource = rows;
@@ -107,6 +108,7 @@ namespace ZoomHelper
             reportChecking(true);
             refresh.IsEnabled = apply.IsEnabled = useDialog.IsEnabled = close.IsEnabled = false;
             int renamed = 0;
+            bool deferred = false;
             string error = null;
             try
             {
@@ -118,15 +120,20 @@ namespace ZoomHelper
                         ? ZoomParticipantRename.ApplyOpenDialog(row.Target, row.Contact)
                         : ZoomParticipantRename.Apply(row.Target, row.Contact));
                     reportRename(row.Contact, row.Target, result);
-                    error = result.Error;
-                    if (error == null)
+                    if (result.Error == null)
                     {
                         row.Description = Localize.Format("ContactRenamed", name);
                         row.Target = null;
                         renamed++;
                     }
                     else
-                        row.Description = name + "\n" + error;
+                    {
+                        row.Description = name + "\n" + result.Error;
+                        if (result.Deferred)
+                            deferred = true;
+                        else
+                            error = result.Error;
+                    }
                     results.Items.Refresh();
                     if (error != null)
                         break;
@@ -139,11 +146,10 @@ namespace ZoomHelper
                 dialogs.IsBusy = false;
                 reportChecking(false);
                 refresh.IsEnabled = close.IsEnabled = true;
-                if (useOpenDialog)
+                if (useOpenDialog || deferred && error == null)
                     UpdateApplyButton();
                 UpdateDialogButton();
             }
         }
-
     }
 }

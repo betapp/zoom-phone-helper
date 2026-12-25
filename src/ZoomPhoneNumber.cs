@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Linq;
+using System.Text;
 using System.Text.RegularExpressions;
 
 namespace ZoomHelper
@@ -37,19 +38,36 @@ namespace ZoomHelper
             if (string.IsNullOrWhiteSpace(label))
                 return null;
 
-            // Zoom can append microphone and video state to the accessible row name.
-            string[] parts = label.Split(new[] { ',', '\r', '\n' }, 2);
-            Match match = PhoneLabel.Match(parts[0].Trim());
+            // Skip ordinary names before allocating strings or invoking the phone regex.
+            // Zoom can append microphone and video state after the first separator.
+            int digits = 0;
+            int end = 0;
+            while (end < label.Length && label[end] != ',' && label[end] != '\r' && label[end] != '\n')
+            {
+                if (PhoneSuffix.IsDigit(label[end]))
+                    digits++;
+                end++;
+            }
+            if (digits < PhoneSuffix.MinimumVisibleLength)
+                return null;
+
+            Match match = PhoneLabel.Match(label.Substring(0, end).Trim());
             if (!match.Success)
                 return null;
 
             string display = match.Groups["number"].Value.Trim();
-            string compact = new string(display.Where(character =>
-                PhoneSuffix.IsDigit(character) || "*xX•●".Contains(character)).Select(character =>
-                PhoneSuffix.IsDigit(character) ? character : '*').ToArray());
-            bool identifiedAsPhone = isRenameField || match.Groups["label"].Success || match.Groups["annotation"].Success ||
-                (parts.Length == 2 && Regex.IsMatch(parts[1], @"^\s*dial-in\b", RegexOptions.IgnoreCase));
-            if (!identifiedAsPhone && compact.Length < 7 && !compact.Contains("*"))
+            var number = new StringBuilder(display.Length);
+            foreach (char character in display)
+            {
+                if (PhoneSuffix.IsDigit(character))
+                    number.Append(character);
+                else if ("*xX•●".IndexOf(character) >= 0)
+                    number.Append('*');
+            }
+            string compact = number.ToString();
+            if (compact.Length < 7 && !compact.Contains("*") && !isRenameField &&
+                !match.Groups["label"].Success && !match.Groups["annotation"].Success &&
+                (end == label.Length || !Regex.IsMatch(label.Substring(end + 1), @"^\s*dial-in\b", RegexOptions.IgnoreCase)))
                 return null;
 
             string suffix = PhoneSuffix.ReadVisible(compact);
@@ -83,7 +101,7 @@ namespace ZoomHelper
                 return false;
             if (expected.Value == actual.Value)
                 return true;
-            if (PhoneSuffix.IsValid(expected.Value))
+            if (expected.Value == expected.Suffix)
                 return actual.Value.Length >= expected.Value.Length &&
                     actual.Suffix.EndsWith(expected.Value, StringComparison.Ordinal);
 

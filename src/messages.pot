@@ -325,7 +325,7 @@ msgid "Matching contacts"
 msgstr ""
 
 msgctxt "FoundPartialList"
-msgid "Zoom window found · Only part of the participant list is visible."
+msgid "Zoom window found · Could not read the full participant list."
 msgstr ""
 
 #, csharp-format
@@ -496,7 +496,7 @@ msgid "open the rename dialog"
 msgstr ""
 
 msgctxt "PartialParticipantList"
-msgid "Only part of the Zoom participant list is visible."
+msgid "The Zoom participant list could not be read in full."
 msgstr ""
 
 msgctxt "ParticipantOptionsMissing"
@@ -585,7 +585,7 @@ msgid "Rename"
 msgstr ""
 
 msgctxt "RenameCommandNotAccessible"
-msgid "Windows does not expose Rename through UI Automation or Active Accessibility."
+msgid "The Rename command is unavailable in the Zoom participant menu."
 msgstr ""
 
 #, csharp-format
@@ -620,7 +620,11 @@ msgid "Zoom has not confirmed the rename in the participant list yet."
 msgstr ""
 
 msgctxt "RenamePartialList"
-msgid "Only part of the participant list is visible, so the match cannot be verified."
+msgid "The participant list is incomplete, so the match cannot be verified."
+msgstr ""
+
+msgctxt "ShowPhoneParticipant"
+msgid "Caller matched. Scroll to their row in Zoom to rename them."
 msgstr ""
 
 msgctxt "RenameProfile"
@@ -897,7 +901,7 @@ msgid "Windows could not start the updater. Error {0}."
 msgstr ""
 
 msgctxt "EmbeddedReleaseNotes"
-msgid "### Contacts\n\n- Click the copy icon next to a name or select a contact and press **Ctrl+C**. A check mark confirms that the full name was copied without the phone number.\n- The search bar now sits directly below the contact list, above the contact buttons."
+msgid "### Zoom participants\n\n- The helper checks entries beyond the visible part of the list without scrolling. Automatic renaming requires a complete list and a unique match.\n- A caller without a matching contact no longer counts as a conflict.\n- Tests with a simulated meeting detected a late caller in row 101. We have yet to verify this in a live Zoom meeting.\n\n### Profiles\n\n- Profiles now require four digits per contact and the current file format. Back up older profiles before updating. Zoom can still show just three digits for matching."
 msgstr ""
 
 msgctxt "UpdateReleaseNotReachable"

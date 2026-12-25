@@ -30,7 +30,6 @@ namespace ZoomHelper
         private const int TimeoutMilliseconds = 12000;
         private const int DownloadTimeoutMilliseconds = 45000;
         private const string AssetName = "Zoom-Phone-Helper.exe";
-        private const string LegacyAssetName = "Zoom-Helper.exe";
         internal readonly Version Version;
         internal readonly string Digest;
         internal readonly bool IsImportant;
@@ -66,8 +65,6 @@ namespace ZoomHelper
 
             var assets = release.Assets ?? new Asset[0];
             var matches = assets.Where(asset => asset != null && asset.Name == AssetName).ToArray();
-            if (matches.Length == 0)
-                matches = assets.Where(asset => asset != null && asset.Name == LegacyAssetName).ToArray();
             if (matches.Length != 1)
                 throw new InvalidDataException("The release does not identify a unique update EXE.");
 
@@ -145,7 +142,7 @@ namespace ZoomHelper
         private static HttpWebRequest Request(Uri url, string accept)
         {
             var request = (HttpWebRequest)WebRequest.Create(url);
-            request.UserAgent = "Zoom-Helper";
+            request.UserAgent = "Zoom-Phone-Helper";
             request.Accept = accept;
             request.AllowAutoRedirect = false;
             request.Timeout = TimeoutMilliseconds;

@@ -1,0 +1,139 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: Participant Simulator\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Language: es\n"
+
+msgctxt "Add"
+msgid "Add caller"
+msgstr "Añadir llamada"
+
+msgctxt "Admit"
+msgid "Admit"
+msgstr "Admitir"
+
+msgctxt "Cancel"
+msgid "Cancel"
+msgstr "Cancelar"
+
+msgctxt "Controls"
+msgid "Test scenarios"
+msgstr "Escenarios de prueba"
+
+msgctxt "Countdown"
+msgid "Call in {0} s"
+msgstr "Llamada en {0} s"
+
+msgctxt "Duplicate"
+msgid "Duplicate suffix"
+msgstr "Misma terminación"
+
+msgctxt "Edit"
+msgid "Display name"
+msgstr "Nombre visible"
+
+msgctxt "Guest"
+msgid "Guest {0}"
+msgstr "Invitado {0}"
+
+msgctxt "Heading"
+msgid "Participants ({0})"
+msgstr "Participantes ({0})"
+
+msgctxt "Hide"
+msgid "Hide list"
+msgstr "Ocultar lista"
+
+msgctxt "Host"
+msgid "(Host, me)"
+msgstr "(Anfitrión, yo)"
+
+msgctxt "Joined"
+msgid "Row {0} · …{1} joined"
+msgstr "Fila {0} · …{1} se unió"
+
+msgctxt "Jump"
+msgid "Go to last row"
+msgstr "Ir a la última fila"
+
+msgctxt "LabelOnly"
+msgid "Require keyboard input"
+msgstr "Requerir teclado"
+
+msgctxt "Late"
+msgid "Late caller (5 s)"
+msgstr "Llamada tardía (5 s)"
+
+msgctxt "Leave"
+msgid "Remove caller"
+msgstr "Quitar llamada"
+
+msgctxt "List"
+msgid "Participants List, use the arrow keys to navigate"
+msgstr "Lista de participantes, use las flechas para navegar"
+
+msgctxt "Long"
+msgid "100 participants"
+msgstr "100 participantes"
+
+msgctxt "Masked"
+msgid "Three digits"
+msgstr "Tres cifras"
+
+msgctxt "Meeting"
+msgid "In the meeting"
+msgstr "En la reunión"
+
+msgctxt "More"
+msgid "More"
+msgstr "Más"
+
+msgctxt "Note"
+msgid "Local test data only"
+msgstr "Solo datos de prueba locales"
+
+msgctxt "Options"
+msgid "More options"
+msgstr "Más opciones"
+
+msgctxt "Partial"
+msgid "Incorrect count"
+msgstr "Recuento erróneo"
+
+msgctxt "Phone"
+msgid "Phone"
+msgstr "Teléfono"
+
+msgctxt "Rename"
+msgid "Rename"
+msgstr "Cambiar nombre"
+
+msgctxt "Reset"
+msgid "Reset"
+msgstr "Restablecer"
+
+msgctxt "Save"
+msgid "Save"
+msgstr "Guardar"
+
+msgctxt "Show"
+msgid "Show list"
+msgstr "Mostrar lista"
+
+msgctxt "State"
+msgid "muted, video off, more options"
+msgstr "micrófono silenciado, vídeo apagado, más opciones"
+
+msgctxt "Title"
+msgid "Participant simulator"
+msgstr "Simulador de participantes"
+
+msgctxt "Waiting"
+msgid "Waiting room"
+msgstr "Sala de espera"
+
+msgctxt "Wrong"
+msgid "Wrong number in dialog"
+msgstr "Número erróneo en diálogo"

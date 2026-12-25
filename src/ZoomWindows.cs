@@ -1,7 +1,5 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.ComponentModel;
-using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Windows;
@@ -10,33 +8,15 @@ namespace ZoomHelper
 {
     internal sealed class ZoomWindows
     {
-        private static readonly HashSet<string> ProcessNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
-        { "Zoom", "Zoom Workplace", "ZoomWorkplace", "CptHost" };
-        private readonly HashSet<uint> processIds = new HashSet<uint>();
+        private readonly Dictionary<uint, bool> windowOwners = new Dictionary<uint, bool>();
+        private readonly ZoomProcessFilter filter = new ZoomProcessFilter();
 
         private const ushort ControlKey = 0x11;
         private const ushort SelectAllKey = 0x41;
         private const uint KeyUp = 0x0002;
         private const uint UnicodeKey = 0x0004;
 
-        internal bool IsRunning { get { return processIds.Count > 0; } }
-
-        internal ZoomWindows()
-        {
-            foreach (Process process in Process.GetProcesses())
-            {
-                using (process)
-                {
-                    try
-                    {
-                        if (ProcessNames.Contains(process.ProcessName))
-                            processIds.Add((uint)process.Id);
-                    }
-                    catch (InvalidOperationException) { }
-                    catch (Win32Exception) { }
-                }
-            }
-        }
+        internal bool IsRunning() { return filter.IsRunning(); }
 
         internal List<IntPtr> TopLevel()
         {
@@ -64,7 +44,16 @@ namespace ZoomHelper
 
         private bool IsVisibleZoomWindow(IntPtr window)
         {
-            return processIds.Contains(ProcessId(window)) && IsWindowVisible(window);
+            if (!IsWindowVisible(window))
+                return false;
+            uint owner = ProcessId(window);
+            bool zoom;
+            if (!windowOwners.TryGetValue(owner, out zoom))
+            {
+                zoom = filter.Matches(owner);
+                windowOwners.Add(owner, zoom);
+            }
+            return zoom;
         }
 
         internal static IntPtr ForegroundWindow { get { return GetForegroundWindow(); } }
@@ -127,11 +116,6 @@ namespace ZoomHelper
             return title.ToString();
         }
 
-        internal static bool IsNativeMenu(IntPtr window)
-        {
-            return HasClass(window, "#32768");
-        }
-
         internal static bool IsZoomPopup(IntPtr window, IntPtr meeting)
         {
             return window != meeting && IsRelated(window, meeting) && IsWindowVisible(window) &&
@@ -140,7 +124,7 @@ namespace ZoomHelper
 
         internal static bool IsZoomRenameWindow(IntPtr window)
         {
-            return HasClass(window, "zChangeNameWndClass");
+            return IsWindowVisible(window) && HasClass(window, "zChangeNameWndClass");
         }
 
         private static bool HasClass(IntPtr window, string expected)

@@ -74,7 +74,7 @@ namespace ZoomHelper
             }
         }
 
-        internal static void TryDelete(string path)
+        private static void TryDelete(string path)
         {
             try { File.Delete(path); }
             catch (IOException) { }

@@ -326,8 +326,8 @@ msgid "Matching contacts"
 msgstr "Відповідні контакти"
 
 msgctxt "FoundPartialList"
-msgid "Zoom window found · Only part of the participant list is visible."
-msgstr "Вікно Zoom знайдено · Видно лише частину списку учасників."
+msgid "Zoom window found · Could not read the full participant list."
+msgstr "Вікно Zoom знайдено · Не вдалося прочитати весь список учасників."
 
 #, csharp-format
 msgctxt "FoundPhoneParticipants"
@@ -497,8 +497,8 @@ msgid "open the rename dialog"
 msgstr "відкриття діалогу перейменування"
 
 msgctxt "PartialParticipantList"
-msgid "Only part of the Zoom participant list is visible."
-msgstr "Видно лише частину списку учасників Zoom."
+msgid "The Zoom participant list could not be read in full."
+msgstr "Не вдалося прочитати весь список учасників Zoom."
 
 msgctxt "ParticipantOptionsMissing"
 msgid "The options button was not found in the dial-in participant's row."
@@ -586,8 +586,8 @@ msgid "Rename"
 msgstr "Перейменувати"
 
 msgctxt "RenameCommandNotAccessible"
-msgid "Windows does not expose Rename through UI Automation or Active Accessibility."
-msgstr "Команда перейменування недоступна через UI Automation та Active Accessibility."
+msgid "The Rename command is unavailable in the Zoom participant menu."
+msgstr "Команда перейменування недоступна в меню учасників Zoom."
 
 #, csharp-format
 msgctxt "RenameControlUnavailable"
@@ -621,8 +621,12 @@ msgid "Zoom has not confirmed the rename in the participant list yet."
 msgstr "Zoom ще не підтвердив перейменування в списку учасників."
 
 msgctxt "RenamePartialList"
-msgid "Only part of the participant list is visible, so the match cannot be verified."
-msgstr "Видно лише частину списку учасників, тому збіг не вдалося перевірити."
+msgid "The participant list is incomplete, so the match cannot be verified."
+msgstr "Список учасників неповний, тому неможливо перевірити збіг."
+
+msgctxt "ShowPhoneParticipant"
+msgid "Caller matched. Scroll to their row in Zoom to rename them."
+msgstr "Контакт знайдено. Щоб змінити ім’я, прокрутіть список у Zoom до його рядка."
 
 msgctxt "RenameProfile"
 msgid "Rename profile"
@@ -898,8 +902,8 @@ msgid "Windows could not start the updater. Error {0}."
 msgstr "Windows не вдалося запустити оновлення. Помилка {0}."
 
 msgctxt "EmbeddedReleaseNotes"
-msgid "### Contacts\n\n- Click the copy icon next to a name or select a contact and press **Ctrl+C**. A check mark confirms that the full name was copied without the phone number.\n- The search bar now sits directly below the contact list, above the contact buttons."
-msgstr "### Контакти\n\n- Натисніть значок копіювання поруч з іменем або виберіть контакт і натисніть **Ctrl+C**. Позначка підтверджує, що ім’я скопійовано повністю, без номера телефону.\n- Рядок пошуку тепер розташований одразу під списком контактів, над кнопками дій."
+msgid "### Zoom participants\n\n- The helper checks entries beyond the visible part of the list without scrolling. Automatic renaming requires a complete list and a unique match.\n- A caller without a matching contact no longer counts as a conflict.\n- Tests with a simulated meeting detected a late caller in row 101. We have yet to verify this in a live Zoom meeting.\n\n### Profiles\n\n- Profiles now require four digits per contact and the current file format. Back up older profiles before updating. Zoom can still show just three digits for matching."
+msgstr "### Учасники Zoom\n\n- Програма перевіряє записи за межами видимої області без прокручування списку. Автоматичне перейменування можливе лише за повного списку й однозначного збігу.\n- Якщо для абонента немає відповідного контакту, це більше не вважається конфліктом.\n- У симуляторі програма виявила абонента, який приєднався пізніше, у рядку 101. Перевірка в реальній конференції Zoom ще попереду.\n\n### Профілі\n\n- Для профілів потрібен поточний формат файлу й чотири останні цифри номера кожного контакту. Перед оновленням збережіть копії старих профілів. Якщо Zoom показує лише три цифри, програма й надалі може використовувати їх для пошуку контакту."
 
 msgctxt "UpdateReleaseNotReachable"
 msgid "GitHub could not deliver the release (HTTP 404). Automatic updates need a publicly accessible release."

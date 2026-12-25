@@ -140,8 +140,7 @@ namespace ZoomHelper
             {
                 string number = suffix.Text.Trim();
                 string name = nameField.Text.Trim();
-                bool keepLegacy = existing != null && number == existing.Suffix && PhoneSuffix.IsValid(number);
-                if (!keepLegacy && (number.Length != PhoneSuffix.PreferredLength || !PhoneSuffix.IsValid(number)))
+                if (!PhoneSuffix.IsValid(number))
                 {
                     hint.Text = Localize.Get("EnterPhoneSuffix");
                     hint.Visibility = Visibility.Visible;

@@ -5,9 +5,6 @@
 
 $ErrorActionPreference = 'Stop'
 $framework = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319'
-if (-not (Test-Path -LiteralPath (Join-Path $framework 'csc.exe'))) {
-    $framework = Join-Path $env:WINDIR 'Microsoft.NET\Framework\v4.0.30319'
-}
 $compiler = Join-Path $framework 'csc.exe'
 $wpf = Join-Path $framework 'WPF'
 $references = @(
@@ -16,7 +13,6 @@ $references = @(
     (Join-Path $framework 'System.Core.dll')
     (Join-Path $framework 'System.Xaml.dll')
     (Join-Path $framework 'System.Xml.dll')
-    (Join-Path $framework 'Accessibility.dll')
     (Join-Path $framework 'System.Runtime.Serialization.dll')
     (Join-Path $wpf 'WindowsBase.dll')
     (Join-Path $wpf 'PresentationCore.dll')
@@ -35,8 +31,8 @@ $resources += '/resource:' + (Join-Path $PSScriptRoot '..\LICENSE') + ',LICENSE'
 $sources = @(
     'Program.cs','Localize.cs','AppMenu.cs','DirectoryWindow.cs','ContactListView.cs'
     'Contacts.cs','ContactStore.cs','ProfileSettings.cs','AtomicFile.cs','DialogHost.cs','Editors.cs'
-    'ZoomWindows.cs','ZoomAccessibility.cs','ZoomParticipantScan.cs','ZoomPhoneNumber.cs','ZoomParticipantRename.cs'
-    'ZoomLegacyMenu.cs','ZoomScanPanel.cs','ZoomConflicts.cs','ZoomMatching.cs','ZoomLog.cs','ZoomMonitor.cs'
+    'ZoomProcessFilter.cs','ZoomWindows.cs','ZoomAccessibility.cs','ZoomParticipantScan.cs','ZoomParticipantRows.cs','ZoomPhoneNumber.cs','ZoomParticipantRename.cs'
+    'ZoomRenameWindows.cs','ZoomScanPanel.cs','ZoomConflicts.cs','ZoomMatching.cs','ZoomLog.cs','ZoomMonitor.cs'
     'ZoomContactPresence.cs','ScreenPulse.cs','GitHubUpdate.cs','UpdateInstaller.cs','UpdatePrompt.cs','ReleaseInfoDialog.cs'
 ) | ForEach-Object { Join-Path $PSScriptRoot $_ }
 $referenceArguments = $references | ForEach-Object { '/reference:' + $_ }
@@ -48,6 +44,7 @@ $payload = Join-Path $buildFolder 'Payload.gz'
 $metadata = Join-Path $buildFolder 'Metadata.cs'
 try {
     if ($Test) {
+        $referenceArguments += '/reference:' + (Join-Path $wpf 'UIAutomationProvider.dll')
         $testSources = Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot 'Tests') -Filter '*.cs' -File |
             ForEach-Object { $_.FullName }
         $testArguments = $compilerOptions + @('/target:exe', '/main:ZoomHelper.Tests.TestRunner', "/out:$core")

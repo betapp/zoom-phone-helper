@@ -15,18 +15,24 @@ namespace ZoomHelper
 
         internal static AutomationElement Snapshot(AutomationElement root)
         {
-            var cache = new CacheRequest { TreeScope = TreeScope.Subtree, TreeFilter = Automation.RawViewCondition };
+            return Snapshot(root, TreeScope.Subtree);
+        }
+
+        internal static AutomationElement WithChildren(AutomationElement root)
+        {
+            return Snapshot(root, TreeScope.Element | TreeScope.Children);
+        }
+
+        private static AutomationElement Snapshot(AutomationElement root, TreeScope scope)
+        {
+            var cache = new CacheRequest { TreeScope = scope, TreeFilter = Automation.RawViewCondition };
             cache.Add(AutomationElement.NameProperty);
-            cache.Add(AutomationElement.AutomationIdProperty);
-            cache.Add(AutomationElement.ClassNameProperty);
             cache.Add(AutomationElement.ControlTypeProperty);
             cache.Add(AutomationElement.IsOffscreenProperty);
             cache.Add(AutomationElement.IsEnabledProperty);
             cache.Add(AutomationElement.BoundingRectangleProperty);
             cache.Add(AutomationElement.RuntimeIdProperty);
-            cache.Add(AutomationElement.NativeWindowHandleProperty);
             cache.Add(AutomationElement.IsValuePatternAvailableProperty);
-            cache.Add(ScrollPattern.VerticallyScrollableProperty);
             return root.GetUpdatedCache(cache);
         }
 
@@ -52,14 +58,34 @@ namespace ZoomHelper
 
         internal static string Identity(AutomationElement node)
         {
-            var id = node.GetCachedPropertyValue(AutomationElement.RuntimeIdProperty, true) as int[];
+            return Identity(node.GetCachedPropertyValue(AutomationElement.RuntimeIdProperty, true) as int[]);
+        }
+
+        internal static string Identity(int[] id)
+        {
             return id == null || id.Length == 0 ? null : string.Join("-", id);
         }
 
-        internal static IntPtr NativeHandle(AutomationElement node)
+        internal static T Attempt<T>(Func<T> read)
         {
-            object handle = node.GetCachedPropertyValue(AutomationElement.NativeWindowHandleProperty, true);
-            return handle is int ? new IntPtr((int)handle) : IntPtr.Zero;
+            try { return read(); }
+            catch (Exception error)
+            {
+                if (!IsUnavailable(error))
+                    throw;
+                return default(T);
+            }
+        }
+
+        internal static T Unique<T>(IEnumerable<T> values) where T : class
+        {
+            using (var items = values.GetEnumerator())
+            {
+                if (!items.MoveNext())
+                    return null;
+                T first = items.Current;
+                return items.MoveNext() ? null : first;
+            }
         }
 
         internal static bool Activate(AutomationElement node)

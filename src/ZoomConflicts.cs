@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
@@ -24,22 +25,20 @@ namespace ZoomHelper
         private readonly Action<bool> reportChecking;
         private readonly Func<ZoomParticipantScan> read;
         private readonly Func<ZoomParticipant, ZoomPhoneNumber> readOpenDialogNumber;
-        private readonly Func<ZoomParticipant, string, ZoomPhoneNumber, ZoomRenameResult> rename;
         private bool busy;
 
         internal ZoomConflictPanel(DialogHost dialogs, List<Contact> contacts, Func<Contact, bool> alreadyRenamed,
             Action<Contact, ZoomParticipant, ZoomRenameResult> reportRename, Action<int> reportCount, Action<bool> reportChecking,
-            Func<ZoomParticipantScan> read = null, Func<ZoomParticipant, string, ZoomPhoneNumber, ZoomRenameResult> rename = null,
+            Func<ZoomParticipantScan> read = null,
             Func<ZoomParticipant, ZoomPhoneNumber> readOpenDialogNumber = null)
         {
             this.dialogs = dialogs;
-            this.contacts = ContactSearch.Find(contacts, "");
+            this.contacts = ContactSearch.OrderByName(contacts).ToList();
             this.alreadyRenamed = alreadyRenamed;
             this.reportRename = reportRename;
             this.reportCount = reportCount;
             this.reportChecking = reportChecking;
             this.read = read ?? ZoomParticipantScan.Read;
-            this.rename = rename ?? ZoomParticipantRename.ApplyResolved;
             this.readOpenDialogNumber = readOpenDialogNumber ?? ZoomParticipantRename.ReadOpenDialogNumber;
             view = Program.Load<Border>("ZoomConflicts.xaml");
             status = (TextBlock)view.FindName("ConflictStatus");
@@ -76,11 +75,11 @@ namespace ZoomHelper
             try
             {
                 ZoomParticipantScan scan = await Task.Run(read);
-                var rows = ZoomConflictRow.Build(ZoomContactMatch.Build(scan, contacts), contacts, scan.AllowsRename, alreadyRenamed);
+                var rows = ZoomConflictRow.Build(ZoomContactMatch.Build(scan, contacts), scan.AllowsRename, alreadyRenamed);
                 numbers.ItemsSource = rows;
                 numbers.SelectedIndex = rows.Count == 0 ? -1 : 0;
                 reportCount(rows.Count);
-                status.Text = message ?? (rows.Count == 0
+                status.Text = message ?? (!scan.AllowsRename ? scan.Status : rows.Count == 0
                     ? (scan.HasParticipantList ? Localize.Get("NoMatchingConflicts") : scan.Status)
                     : Localize.Get("ChoosePhoneAndContact"));
             }
@@ -128,7 +127,8 @@ namespace ZoomHelper
             status.Text = Localize.Get("RecheckingParticipant");
             try
             {
-                ZoomRenameResult result = await Task.Run(() => rename(row.Participant, contact.Name, row.RevealedNumber));
+                ZoomRenameResult result = await Task.Run(() =>
+                    ZoomParticipantRename.ApplyResolved(row.Participant, contact.Name, row.RevealedNumber));
                 reportRename(contact, row.Participant, result);
                 if (result.Error == null)
                     await Refresh(Localize.Format("ContactConfirmed", contact.Name));

@@ -1,0 +1,138 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: Participant Simulator\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgctxt "Add"
+msgid "Add caller"
+msgstr ""
+
+msgctxt "Admit"
+msgid "Admit"
+msgstr ""
+
+msgctxt "Cancel"
+msgid "Cancel"
+msgstr ""
+
+msgctxt "Controls"
+msgid "Test scenarios"
+msgstr ""
+
+msgctxt "Countdown"
+msgid "Call in {0} s"
+msgstr ""
+
+msgctxt "Duplicate"
+msgid "Duplicate suffix"
+msgstr ""
+
+msgctxt "Edit"
+msgid "Display name"
+msgstr ""
+
+msgctxt "Guest"
+msgid "Guest {0}"
+msgstr ""
+
+msgctxt "Heading"
+msgid "Participants ({0})"
+msgstr ""
+
+msgctxt "Hide"
+msgid "Hide list"
+msgstr ""
+
+msgctxt "Host"
+msgid "(Host, me)"
+msgstr ""
+
+msgctxt "Joined"
+msgid "Row {0} · …{1} joined"
+msgstr ""
+
+msgctxt "Jump"
+msgid "Go to last row"
+msgstr ""
+
+msgctxt "LabelOnly"
+msgid "Require keyboard input"
+msgstr ""
+
+msgctxt "Late"
+msgid "Late caller (5 s)"
+msgstr ""
+
+msgctxt "Leave"
+msgid "Remove caller"
+msgstr ""
+
+msgctxt "List"
+msgid "Participants List, use the arrow keys to navigate"
+msgstr ""
+
+msgctxt "Long"
+msgid "100 participants"
+msgstr ""
+
+msgctxt "Masked"
+msgid "Three digits"
+msgstr ""
+
+msgctxt "Meeting"
+msgid "In the meeting"
+msgstr ""
+
+msgctxt "More"
+msgid "More"
+msgstr ""
+
+msgctxt "Note"
+msgid "Local test data only"
+msgstr ""
+
+msgctxt "Options"
+msgid "More options"
+msgstr ""
+
+msgctxt "Partial"
+msgid "Incorrect count"
+msgstr ""
+
+msgctxt "Phone"
+msgid "Phone"
+msgstr ""
+
+msgctxt "Rename"
+msgid "Rename"
+msgstr ""
+
+msgctxt "Reset"
+msgid "Reset"
+msgstr ""
+
+msgctxt "Save"
+msgid "Save"
+msgstr ""
+
+msgctxt "Show"
+msgid "Show list"
+msgstr ""
+
+msgctxt "State"
+msgid "muted, video off, more options"
+msgstr ""
+
+msgctxt "Title"
+msgid "Participant simulator"
+msgstr ""
+
+msgctxt "Waiting"
+msgid "Waiting room"
+msgstr ""
+
+msgctxt "Wrong"
+msgid "Wrong number in dialog"
+msgstr ""

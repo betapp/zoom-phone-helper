@@ -63,7 +63,7 @@ namespace ZoomHelper
             dialogs.Show(view, cancel);
         }
 
-        internal static FlowDocument FormatNotes(string notes)
+        private static FlowDocument FormatNotes(string notes)
         {
             var document = new FlowDocument
             {

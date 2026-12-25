@@ -107,7 +107,7 @@ namespace ZoomHelper
             try
             {
                 ApplyLanguage("en");
-                List<string> names = store.Initialize();
+                List<string> names = store.Profiles();
                 if (names.Count == 0)
                 {
                     DisplayProfile(null, new ProfileSettings());
@@ -458,6 +458,7 @@ namespace ZoomHelper
             try { copyText(row.Name); }
             catch (ExternalException)
             {
+                row.ClearCopied();
                 dialogs.Notify(Localize.Get("CopyName"), Localize.Get("CopyNameError"));
                 return;
             }

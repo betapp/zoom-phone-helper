@@ -10,7 +10,7 @@ namespace ZoomHelper
         [STAThread]
         private static void Main(string[] args)
         {
-            // The raw Framework compiler otherwise keeps the legacy TLS defaults.
+            // Use Windows TLS settings for the portable .NET Framework executable.
             AppContext.SetSwitch("Switch.System.Net.DontEnableSchUseStrongCrypto", false);
             AppContext.SetSwitch("Switch.System.Net.DontEnableSystemDefaultTlsVersions", false);
 

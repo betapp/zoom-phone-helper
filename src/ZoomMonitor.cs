@@ -151,12 +151,14 @@ namespace ZoomHelper
             generation++;
             List<Contact> contacts = getContacts();
             contactPresence.ApplyManualScan(contacts, matches);
-            var rows = ZoomConflictRow.Build(matches, contacts, scan.AllowsRename, IsCurrentlyRenamed);
+            var rows = ZoomConflictRow.Build(matches, scan.AllowsRename, IsCurrentlyRenamed);
             SetConflictCount(rows.Count);
         }
 
         internal void ReportRename(Contact contact, ZoomParticipant participant, ZoomRenameResult result)
         {
+            if (result.Deferred)
+                return;
             string person = Localize.Format("ContactAndPhone", contact.Name, participant.Phone);
             if (result.Error != null)
             {
@@ -176,6 +178,8 @@ namespace ZoomHelper
 
             checking = true;
             int current = generation;
+            int revision = contactPresence.Revision;
+            int conflicts = ConflictCount;
             try
             {
                 if (enabled)
@@ -200,9 +204,11 @@ namespace ZoomHelper
             finally
             {
                 SetCheckIndicator(false);
+                bool refresh = IsRenaming || revision != contactPresence.Revision || conflicts != ConflictCount;
                 IsRenaming = false;
                 checking = false;
-                changed();
+                if (refresh)
+                    changed();
             }
         }
 
@@ -245,8 +251,18 @@ namespace ZoomHelper
 
             List<ZoomContactMatch> matches = ZoomContactMatch.Build(scan, contacts);
             List<ZoomContactMatch> pending = contactPresence.ApplyAutomaticScan(contacts, matches, visibleNames);
-            UpdateAutomaticConflicts(scan, contacts, matches);
-            string scannedStatus = Localize.Format("RunningAutopilotStatus", scan.Status);
+            UpdateAutomaticConflicts(scan, matches);
+            int deferred = 0;
+            if (pending.Any(match => match.Target.IsOffscreen))
+            {
+                // Probe only uniquely matched callers. No activation or scrolling during discovery.
+                deferred = await Task.Run(() => pending.RemoveAll(match => match.Target.IsOffscreen &&
+                    !ZoomParticipantRename.CanReachOffscreen(match.Target)));
+                if (!IsCurrentScan(scanGeneration, contacts))
+                    return;
+            }
+            string scannedStatus = Localize.Format("RunningAutopilotStatus",
+                deferred == 0 ? scan.Status : Localize.Get("ShowPhoneParticipant"));
             status.Text = scannedStatus;
             if (pending.Count == 0)
             {
@@ -257,7 +273,7 @@ namespace ZoomHelper
 
             IsRenaming = true;
             changed();
-            foreach (ZoomContactMatch match in pending)
+            foreach (ZoomContactMatch match in pending.OrderBy(item => item.Target.IsOffscreen))
             {
                 if (!IsCurrentScan(scanGeneration, contacts))
                     return;
@@ -269,6 +285,12 @@ namespace ZoomHelper
                 {
                     status.Text = IdleStatus(scan.Status);
                     return;
+                }
+                if (result.Deferred)
+                {
+                    scannedStatus = Localize.Format("RunningAutopilotStatus", result.Error);
+                    status.Text = scannedStatus;
+                    continue;
                 }
                 if (result.Error != null)
                 {
@@ -283,8 +305,11 @@ namespace ZoomHelper
 
         private bool UpdateAutopilotWindow(ZoomWindowPresence latestPresence)
         {
-            windowPresence = latestPresence;
-            RefreshCheckIndicator();
+            if (windowPresence != latestPresence)
+            {
+                windowPresence = latestPresence;
+                RefreshCheckIndicator();
+            }
             if (windowPresence == ZoomWindowPresence.Visible)
                 return true;
 
@@ -306,6 +331,8 @@ namespace ZoomHelper
         private ZoomParticipantScan ReadScan(ConfirmedName[] knownNames, HashSet<ConfirmedName> visibleNames)
         {
             ZoomParticipantScan scan = read();
+            if (knownNames.Length == 0)
+                return scan;
             foreach (var meeting in knownNames.GroupBy(known => known.Meeting))
             {
                 var idsByName = scan.DisplayIds(meeting.Key, meeting.Select(known => known.Contact.Name));
@@ -319,9 +346,15 @@ namespace ZoomHelper
             return scan;
         }
 
-        private void UpdateAutomaticConflicts(ZoomParticipantScan scan, List<Contact> contacts, List<ZoomContactMatch> matches)
+        private void UpdateAutomaticConflicts(ZoomParticipantScan scan, List<ZoomContactMatch> matches)
         {
-            var rows = ZoomConflictRow.Build(matches, contacts, scan.AllowsRename, IsCurrentlyRenamed);
+            if (matches.Count == 0 && (!scan.HasParticipantList || scan.AllowsRename))
+            {
+                ConflictCount = 0;
+                reportedConflicts.Clear();
+                return;
+            }
+            var rows = ZoomConflictRow.Build(matches, scan.AllowsRename, IsCurrentlyRenamed);
             ConflictCount = rows.Count;
             var conflicts = new HashSet<string>(rows.Select(row => Localize.Format("PhoneConflictLog", row.Number, row.Description)));
             if (scan.HasParticipantList && !scan.AllowsRename && rows.Count == 0)
@@ -363,6 +396,8 @@ namespace ZoomHelper
 
         private void SetCheckIndicator(bool active)
         {
+            if (automaticChecking == active)
+                return;
             automaticChecking = active;
             RefreshCheckIndicator();
         }
