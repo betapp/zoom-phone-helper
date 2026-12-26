@@ -18,6 +18,22 @@ msgctxt "Cancel"
 msgid "Cancel"
 msgstr "Cancelar"
 
+msgctxt "Invite"
+msgid "Invite"
+msgstr "Invitar"
+
+msgctxt "MuteAll"
+msgid "Mute all"
+msgstr "Silenciar a todos"
+
+msgctxt "Collapse"
+msgid "Collapse or expand"
+msgstr "Contraer o expandir"
+
+msgctxt "Close"
+msgid "Close"
+msgstr "Cerrar"
+
 msgctxt "Controls"
 msgid "Test scenarios"
 msgstr "Escenarios de prueba"
@@ -110,6 +126,30 @@ msgctxt "Rename"
 msgid "Rename"
 msgstr "Cambiar nombre"
 
+msgctxt "Replay"
+msgid "Replay"
+msgstr "Reproducción"
+
+msgctxt "Frame"
+msgid "Step {0} of {1} · {2} ms"
+msgstr "Paso {0} de {1} · {2} ms"
+
+msgctxt "NextFrame"
+msgid "Next step"
+msgstr "Paso siguiente"
+
+msgctxt "Play"
+msgid "Play"
+msgstr "Reproducir"
+
+msgctxt "Pause"
+msgid "Pause"
+msgstr "Pausa"
+
+msgctxt "InvalidRecording"
+msgid "Unable to open the participant recording."
+msgstr "No se puede abrir la grabación de la lista de participantes."
+
 msgctxt "Reset"
 msgid "Reset"
 msgstr "Restablecer"
@@ -122,9 +162,45 @@ msgctxt "Show"
 msgid "Show list"
 msgstr "Mostrar lista"
 
+msgctxt "ParticipantOptions"
+msgid "More options for {0}"
+msgstr "Más opciones para {0}"
+
+msgctxt "Unmute"
+msgid "Unmute"
+msgstr "Activar audio"
+
+msgctxt "Mute"
+msgid "Mute"
+msgstr "Silenciar"
+
+msgctxt "StartVideo"
+msgid "Start video"
+msgstr "Iniciar vídeo"
+
+msgctxt "StopVideo"
+msgid "Stop video"
+msgstr "Detener vídeo"
+
+msgctxt "Muted"
+msgid "muted"
+msgstr "audio silenciado"
+
+msgctxt "Unmuted"
+msgid "unmuted"
+msgstr "audio activado"
+
+msgctxt "VideoOff"
+msgid "video off"
+msgstr "vídeo desactivado"
+
+msgctxt "VideoOn"
+msgid "video on"
+msgstr "vídeo activado"
+
 msgctxt "State"
-msgid "muted, video off, more options"
-msgstr "micrófono silenciado, vídeo apagado, más opciones"
+msgid "{0}, {1}, more options"
+msgstr "{0}, {1}, más opciones"
 
 msgctxt "Title"
 msgid "Participant simulator"

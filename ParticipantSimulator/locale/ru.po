@@ -18,6 +18,22 @@ msgctxt "Cancel"
 msgid "Cancel"
 msgstr "Отмена"
 
+msgctxt "Invite"
+msgid "Invite"
+msgstr "Пригласить"
+
+msgctxt "MuteAll"
+msgid "Mute all"
+msgstr "Выключить звук у всех"
+
+msgctxt "Collapse"
+msgid "Collapse or expand"
+msgstr "Свернуть или развернуть"
+
+msgctxt "Close"
+msgid "Close"
+msgstr "Закрыть"
+
 msgctxt "Controls"
 msgid "Test scenarios"
 msgstr "Тестовые сценарии"
@@ -110,6 +126,30 @@ msgctxt "Rename"
 msgid "Rename"
 msgstr "Переименовать"
 
+msgctxt "Replay"
+msgid "Replay"
+msgstr "Воспроизведение"
+
+msgctxt "Frame"
+msgid "Step {0} of {1} · {2} ms"
+msgstr "Шаг {0} из {1} · {2} мс"
+
+msgctxt "NextFrame"
+msgid "Next step"
+msgstr "Следующий шаг"
+
+msgctxt "Play"
+msgid "Play"
+msgstr "Воспроизвести"
+
+msgctxt "Pause"
+msgid "Pause"
+msgstr "Пауза"
+
+msgctxt "InvalidRecording"
+msgid "Unable to open the participant recording."
+msgstr "Не удалось открыть запись списка участников."
+
 msgctxt "Reset"
 msgid "Reset"
 msgstr "Сбросить"
@@ -122,9 +162,45 @@ msgctxt "Show"
 msgid "Show list"
 msgstr "Показать список"
 
+msgctxt "ParticipantOptions"
+msgid "More options for {0}"
+msgstr "Дополнительные параметры для {0}"
+
+msgctxt "Unmute"
+msgid "Unmute"
+msgstr "Включить звук"
+
+msgctxt "Mute"
+msgid "Mute"
+msgstr "Выключить звук"
+
+msgctxt "StartVideo"
+msgid "Start video"
+msgstr "Включить видео"
+
+msgctxt "StopVideo"
+msgid "Stop video"
+msgstr "Остановить видео"
+
+msgctxt "Muted"
+msgid "muted"
+msgstr "звук выключен"
+
+msgctxt "Unmuted"
+msgid "unmuted"
+msgstr "звук включён"
+
+msgctxt "VideoOff"
+msgid "video off"
+msgstr "видео выключено"
+
+msgctxt "VideoOn"
+msgid "video on"
+msgstr "видео включено"
+
 msgctxt "State"
-msgid "muted, video off, more options"
-msgstr "микрофон выключен, видео выключено, другие параметры"
+msgid "{0}, {1}, more options"
+msgstr "{0}, {1}, дополнительные параметры"
 
 msgctxt "Title"
 msgid "Participant simulator"

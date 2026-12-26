@@ -18,6 +18,22 @@ msgctxt "Cancel"
 msgid "Cancel"
 msgstr "Скасувати"
 
+msgctxt "Invite"
+msgid "Invite"
+msgstr "Запросити"
+
+msgctxt "MuteAll"
+msgid "Mute all"
+msgstr "Вимкнути звук усім"
+
+msgctxt "Collapse"
+msgid "Collapse or expand"
+msgstr "Згорнути або розгорнути"
+
+msgctxt "Close"
+msgid "Close"
+msgstr "Закрити"
+
 msgctxt "Controls"
 msgid "Test scenarios"
 msgstr "Тестові сценарії"
@@ -110,6 +126,30 @@ msgctxt "Rename"
 msgid "Rename"
 msgstr "Перейменувати"
 
+msgctxt "Replay"
+msgid "Replay"
+msgstr "Відтворення"
+
+msgctxt "Frame"
+msgid "Step {0} of {1} · {2} ms"
+msgstr "Крок {0} з {1} · {2} мс"
+
+msgctxt "NextFrame"
+msgid "Next step"
+msgstr "Наступний крок"
+
+msgctxt "Play"
+msgid "Play"
+msgstr "Відтворити"
+
+msgctxt "Pause"
+msgid "Pause"
+msgstr "Пауза"
+
+msgctxt "InvalidRecording"
+msgid "Unable to open the participant recording."
+msgstr "Не вдалося відкрити запис списку учасників."
+
 msgctxt "Reset"
 msgid "Reset"
 msgstr "Скинути"
@@ -122,9 +162,45 @@ msgctxt "Show"
 msgid "Show list"
 msgstr "Показати список"
 
+msgctxt "ParticipantOptions"
+msgid "More options for {0}"
+msgstr "Додаткові параметри для {0}"
+
+msgctxt "Unmute"
+msgid "Unmute"
+msgstr "Увімкнути звук"
+
+msgctxt "Mute"
+msgid "Mute"
+msgstr "Вимкнути звук"
+
+msgctxt "StartVideo"
+msgid "Start video"
+msgstr "Увімкнути відео"
+
+msgctxt "StopVideo"
+msgid "Stop video"
+msgstr "Зупинити відео"
+
+msgctxt "Muted"
+msgid "muted"
+msgstr "звук вимкнено"
+
+msgctxt "Unmuted"
+msgid "unmuted"
+msgstr "звук увімкнено"
+
+msgctxt "VideoOff"
+msgid "video off"
+msgstr "відео вимкнено"
+
+msgctxt "VideoOn"
+msgid "video on"
+msgstr "відео ввімкнено"
+
 msgctxt "State"
-msgid "muted, video off, more options"
-msgstr "мікрофон вимкнено, відео вимкнено, інші параметри"
+msgid "{0}, {1}, more options"
+msgstr "{0}, {1}, додаткові параметри"
 
 msgctxt "Title"
 msgid "Participant simulator"

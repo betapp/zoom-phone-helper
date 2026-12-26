@@ -62,7 +62,8 @@ namespace ParticipantSimulator
             form.Children.Add(label);
             var edit = labelOnly ? new LabelField() : new TextBox();
             // A wrong participant can have the same suffix. The helper must check the whole number.
-            edit.Text = wrong ? "33" + caller.Number.Substring(2) : caller.Name.Contains("*") ? caller.Number : caller.Name;
+            edit.Text = wrong && caller.IsPhone ? "33" + caller.Number.Substring(2) :
+                caller.IsPhone && caller.Name.Contains("*") ? caller.Number : caller.Name;
             edit.Margin = new Thickness(18, 0, 18, 15);
             edit.Padding = new Thickness(6);
             edit.FontSize = 15;

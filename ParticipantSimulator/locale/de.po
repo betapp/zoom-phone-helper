@@ -18,6 +18,22 @@ msgctxt "Cancel"
 msgid "Cancel"
 msgstr "Abbrechen"
 
+msgctxt "Invite"
+msgid "Invite"
+msgstr "Einladen"
+
+msgctxt "MuteAll"
+msgid "Mute all"
+msgstr "Alle stummschalten"
+
+msgctxt "Collapse"
+msgid "Collapse or expand"
+msgstr "Ein- oder ausklappen"
+
+msgctxt "Close"
+msgid "Close"
+msgstr "Schließen"
+
 msgctxt "Controls"
 msgid "Test scenarios"
 msgstr "Testszenarien"
@@ -72,7 +88,7 @@ msgstr "Anrufer entfernen"
 
 msgctxt "List"
 msgid "Participants List, use the arrow keys to navigate"
-msgstr "Teilnehmerliste, mit den Pfeiltasten navigieren"
+msgstr "Teilnehmerliste, verwenden Sie die Pfeiltasten zum Navigieren"
 
 msgctxt "Long"
 msgid "100 participants"
@@ -110,6 +126,30 @@ msgctxt "Rename"
 msgid "Rename"
 msgstr "Umbenennen"
 
+msgctxt "Replay"
+msgid "Replay"
+msgstr "Wiedergabe"
+
+msgctxt "Frame"
+msgid "Step {0} of {1} · {2} ms"
+msgstr "Schritt {0} von {1} · {2} ms"
+
+msgctxt "NextFrame"
+msgid "Next step"
+msgstr "Nächster Schritt"
+
+msgctxt "Play"
+msgid "Play"
+msgstr "Abspielen"
+
+msgctxt "Pause"
+msgid "Pause"
+msgstr "Pause"
+
+msgctxt "InvalidRecording"
+msgid "Unable to open the participant recording."
+msgstr "Die Aufzeichnung der Teilnehmerliste lässt sich nicht öffnen."
+
 msgctxt "Reset"
 msgid "Reset"
 msgstr "Zurücksetzen"
@@ -122,9 +162,45 @@ msgctxt "Show"
 msgid "Show list"
 msgstr "Liste einblenden"
 
+msgctxt "ParticipantOptions"
+msgid "More options for {0}"
+msgstr "Weitere Optionen für {0}"
+
+msgctxt "Unmute"
+msgid "Unmute"
+msgstr "Stummschaltung aufheben"
+
+msgctxt "Mute"
+msgid "Mute"
+msgstr "Stummschalten"
+
+msgctxt "StartVideo"
+msgid "Start video"
+msgstr "Video starten"
+
+msgctxt "StopVideo"
+msgid "Stop video"
+msgstr "Video beenden"
+
+msgctxt "Muted"
+msgid "muted"
+msgstr "Stummschaltung aktiviert"
+
+msgctxt "Unmuted"
+msgid "unmuted"
+msgstr "Stummschaltung aufgehoben"
+
+msgctxt "VideoOff"
+msgid "video off"
+msgstr "Video aus"
+
+msgctxt "VideoOn"
+msgid "video on"
+msgstr "Video ein"
+
 msgctxt "State"
-msgid "muted, video off, more options"
-msgstr "stummgeschaltet, Video aus, weitere Optionen"
+msgid "{0}, {1}, more options"
+msgstr "{0},{1}, weitere Optionen"
 
 msgctxt "Title"
 msgid "Participant simulator"

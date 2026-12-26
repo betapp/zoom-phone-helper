@@ -87,7 +87,7 @@ namespace ZoomHelper
             app.MainWindow = main.Window;
             try
             {
-                ZoomProcessFilter.Start("--paired " + string.Join(" ", args.Where(arg => arg == "--english" || arg == "--item-container")));
+                ZoomProcessFilter.Start("--paired " + ParticipantSimulator.PanelTrace.Options(args));
                 app.Run(main.Window);
             }
             finally { ZoomProcessFilter.Stop(); }

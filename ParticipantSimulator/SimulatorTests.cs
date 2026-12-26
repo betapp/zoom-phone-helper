@@ -1,8 +1,10 @@
 ﻿using System;
 using System.Diagnostics;
+using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Windows.Automation;
+using ParticipantSimulator;
 
 namespace ZoomHelper
 {
@@ -17,12 +19,19 @@ namespace ZoomHelper
         {
             try
             {
+                if (args.Length == 2 && args[0] == "--verify")
+                {
+                    VerifyRecording(args[1]);
+                    return 0;
+                }
+                PanelTrace trace = null;
+                Pseudonyms();
                 Run("", delegate
                 {
                     DirectList();
                     DismissOnInvoke();
                     LongList(false);
-                    ScrollAfterCheck(false);
+                    CheckNonFocusableList();
                     Changes();
                     OpenDialog();
                     if (args.Contains("--input"))
@@ -30,7 +39,11 @@ namespace ZoomHelper
                         Input();
                         LateInput(false);
                     }
+                    trace = RecordList();
                 });
+                RoundTrip(trace);
+                VerifyRecording(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Zoom73-Host.json"));
+                Run("--focusable", () => ScrollAfterCheck(false));
                 Run("--english --item-container", delegate
                 {
                     LongList(true);
@@ -121,10 +134,158 @@ namespace ZoomHelper
             return scan.Participants.Single();
         }
 
+        private static void Pseudonyms()
+        {
+            var recorder = new PanelRecorder();
+            int a = recorder.Phone("2713");
+            int b = recorder.Phone("1713");
+            int c = recorder.Phone("713");
+            Require(a == 9025 && a != b && a % 1000 == c && b % 1000 == c &&
+                recorder.Phone("2713") == a && recorder.Phone("0065") == 1001,
+                "Synthetic callers must retain collisions and repeated matches.");
+            Pass("Synthetic phone numbers preserve both short and full suffix conflicts");
+        }
+
+        private static PanelTrace RecordList()
+        {
+            Reset(true);
+            var recorder = new PanelRecorder();
+            Func<PanelFrame> snapshot = () => recorder.Capture(new[] { meeting });
+            var start = snapshot();
+            Require(start != null && start.Count == 2 && start.Rows.Count == 2 && start.Width == 372 &&
+                start.Rows[1].Options == OptionsState.Available && start.Rows[0].Height == 46,
+                "Capture the observed Zoom list dimensions and nested options.");
+            snapshot();
+            Require(recorder.Trace.Frames.Count == 1, "Do not duplicate unchanged snapshots.");
+            Click("Long");
+            Wait("full recording list", s => s.DisplayIds(meeting, "Gast 100").Count == 1);
+            var full = snapshot();
+            Click("Add");
+            Wait("late recording row", s => s.Participants.Count == 2);
+            var late = snapshot();
+            Click("Jump");
+            Wait("late row in view", s => s.Participants.Count == 2 &&
+                Find(AutomationElement.ControlTypeProperty, ControlType.List).Current.BoundingRectangle.Contains(
+                    s.Participants.Last().Element.Current.BoundingRectangle));
+            var bottom = snapshot();
+            Require(full.Rows.Count == 100 && late.Rows.Count == 101 && late.Scroll == 0 &&
+                bottom.Scroll > 0 && bottom.Rows.Last().Offscreen && bottom.Rows.Last().Id == late.Rows.Last().Id,
+                "Physical scroll and a stale offscreen flag are separate recorded facts.");
+            Click("Partial");
+            Wait("temporary heading mismatch", s => !s.AllowsRename);
+            var partial = snapshot();
+            Require(partial.Count == 102 && partial.Rows.Count == 101, "Record a divergent heading exactly.");
+            Click("Leave");
+            Wait("caller left", s => s.Participants.Count == 1);
+            snapshot();
+            Click("Hide");
+            Wait("record hidden panel", s => !s.HasParticipantList);
+            Require(snapshot().Hidden, "A closed list must not be replayed as an empty meeting.");
+            Click("Hide");
+            Wait("record reopened panel", s => s.HasParticipantList);
+            Require(!snapshot().Hidden, "Reopen the panel without replacing the meeting.");
+            Pass("Record a late caller, a scroll with inconsistent visibility, a wrong count and departure");
+            return recorder.Trace;
+        }
+
+        private static void RoundTrip(PanelTrace trace)
+        {
+            var path = Path.Combine(Path.GetTempPath(), "Participant trace " + Guid.NewGuid().ToString("N") + ".json");
+            try
+            {
+                trace.Save(path);
+                string json = File.ReadAllText(path);
+                Require(!json.Contains("49000000") && !json.Contains("Alex") && !json.Contains("Gast ") &&
+                    !json.Contains("Teilnehmerliste"), "Do not persist UIA labels or phone numbers.");
+                VerifyRecording(path);
+            }
+            finally { File.Delete(path); }
+        }
+
+        private static void VerifyRecording(string path)
+        {
+            var trace = PanelTrace.Load(path);
+            var recorder = new PanelRecorder();
+            try
+            {
+                var child = ZoomProcessFilter.Start(PanelTrace.Options(new[] { "--replay", path }));
+                meeting = Until("replay window", () => new ZoomWindows().TopLevel()
+                    .Select(h => new { Handle = h }).FirstOrDefault()).Handle;
+                Require(ZoomWindows.ProcessId(meeting) == child.Id, "Read only our isolated replay.");
+                for (int i = 0; i < trace.Frames.Count; i++)
+                {
+                    if (i > 0) Click("NextFrame");
+                    var expected = trace.Frames[i];
+                    PanelFrame observed = null;
+                    try
+                    {
+                        Until("snapshot " + (i + 1), () =>
+                        {
+                            observed = recorder.Capture(new[] { meeting });
+                            return expected.SameState(observed) ? observed : null;
+                        });
+                    }
+                    catch (TimeoutException)
+                    {
+                        if (observed != null)
+                        {
+                            Console.Error.WriteLine("Expected {0} rows at {1}, got {2} at {3}, size {4}x{5}, count {6}.",
+                                expected.Rows.Count, expected.Scroll, observed.Rows.Count, observed.Scroll,
+                                observed.Width, observed.Height, observed.Count);
+                            for (int j = 0; j < Math.Min(expected.Rows.Count, observed.Rows.Count); j++)
+                                if (!expected.Rows[j].SameState(observed.Rows[j]))
+                                {
+                                    Console.Error.WriteLine("First different row: " + (j + 1));
+                                    break;
+                                }
+                        }
+                        throw;
+                    }
+                }
+                Pass(trace.Frames.Count + " replayed UI Automation snapshots match the recording");
+            }
+            finally { ZoomProcessFilter.Stop(); }
+        }
+
         private static void DirectList()
         {
             var list = Find(AutomationElement.ControlTypeProperty, ControlType.List);
             var caller = ZoomParticipantScan.Read().Participants.Single();
+            var host = TreeWalker.RawViewWalker.GetFirstChild(list);
+            var selection = ((SelectionPattern)list.GetCurrentPattern(SelectionPattern.Pattern)).Current;
+            Require(!list.Current.IsKeyboardFocusable && !host.Current.IsKeyboardFocusable &&
+                !selection.CanSelectMultiple && selection.IsSelectionRequired && selection.GetSelection().Length == 0,
+                "The measured Zoom host row is not focusable and the initial selection is empty.");
+            var buttons = host.FindAll(TreeScope.Descendants, new PropertyCondition(
+                AutomationElement.ControlTypeProperty, ControlType.SplitButton));
+            Require(buttons.Count == 1 && buttons[0].Current.Name.StartsWith("Weitere Optionen") &&
+                !buttons[0].Current.IsKeyboardFocusable, "Host options must be present in addition to the phone options.");
+            var nodes = host.FindAll(TreeScope.Descendants, Condition.TrueCondition).Cast<AutomationElement>().ToArray();
+            var expected = new[] { ControlType.Pane, ControlType.Pane, ControlType.Button, ControlType.Pane,
+                ControlType.Pane, ControlType.Text, ControlType.Text, ControlType.Button, ControlType.Button, ControlType.SplitButton };
+            Require(nodes.Select(n => n.Current.ControlType).SequenceEqual(expected),
+                "The host row must expose the ten Zoom controls in their measured order.");
+            foreach (var node in nodes)
+            {
+                var type = node.Current.ControlType;
+                var patterns = node.GetSupportedPatterns();
+                Require(type == ControlType.Button || type == ControlType.SplitButton
+                    ? patterns.SequenceEqual(new[] { InvokePattern.Pattern }) : patterns.Length == 0,
+                    "Avoid extra WPF patterns in the row.");
+            }
+            var bounds = list.Current.BoundingRectangle;
+            double scale = bounds.Width / 372;
+            var positions = new[] { 14, 251, 287, 323 };
+            var controls = nodes.Where(n => n.Current.ControlType == ControlType.Button ||
+                n.Current.ControlType == ControlType.SplitButton).ToArray();
+            for (int i = 0; i < controls.Length; i++)
+            {
+                var rect = controls[i].Current.BoundingRectangle;
+                Require(Math.Abs(rect.Left - bounds.Left - positions[i] * scale) < 2 &&
+                    Math.Abs(rect.Top - bounds.Top - 9 * scale) < 2 && Math.Abs(rect.Width - 32 * scale) < 2,
+                    "The avatar, microphone, video and menu must align with Zoom.");
+            }
+            Pass("Live Zoom host control tree, action positions, focus and selection semantics");
             Require(list.GetSupportedPatterns().SequenceEqual(new[] { SelectionPattern.Pattern }) &&
                 caller.Element.GetSupportedPatterns().SequenceEqual(new[] { SelectionItemPattern.Pattern }),
                 "Direct mode must expose only Selection and SelectionItem.");
@@ -176,6 +337,20 @@ namespace ZoomHelper
             Pass("Scroll preserves the row identity and a late duplicate blocks assignment");
         }
 
+        private static void CheckNonFocusableList()
+        {
+            Reset(true);
+            Click("Long");
+            Click("Jump");
+            var list = Find(AutomationElement.ControlTypeProperty, ControlType.List);
+            var first = TreeWalker.RawViewWalker.GetFirstChild(list);
+            Until("non-focusable first row offscreen", () => first.Current.IsOffscreen ? first : null);
+            var scan = ZoomParticipantScan.ReadAndScrollToTop();
+            Require(scan.AllowsRename && !first.Current.IsKeyboardFocusable && first.Current.IsOffscreen,
+                "A selection-only list with no focusable first item cannot use the focus fallback.");
+            Pass("A non-focusable Zoom host row exposes the limitation of the scroll-to-top fallback");
+        }
+
         private static void ScrollAfterCheck(bool container)
         {
             Reset(true);
@@ -197,7 +372,7 @@ namespace ZoomHelper
                 Until("first row visible after the check", () => atTop() ? list : null);
                 Require(selection.Current.GetSelection().Length == 0, "Resetting the viewport must not select a participant.");
             }
-            Pass((container ? "ItemContainer" : "Direct") +
+            Pass((container ? "ItemContainer" : "Focusable test variant") +
                 " returns to the first row after every check, including incomplete lists with no callers");
         }
 

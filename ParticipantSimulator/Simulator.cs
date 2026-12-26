@@ -20,10 +20,7 @@ namespace ParticipantSimulator
     internal sealed class Simulator
     {
         private readonly ObservableCollection<Participant> people = new ObservableCollection<Participant>();
-        private readonly TextBlock heading = new TextBlock
-        {
-            Height = 48, FontSize = 16, FontWeight = FontWeights.SemiBold, Padding = new Thickness(18, 12, 0, 0)
-        };
+        private readonly ParticipantPanel panel;
         private readonly ParticipantList list;
         private readonly NativeWindow meeting;
         private readonly RenameWindows rename;
@@ -51,7 +48,7 @@ namespace ParticipantSimulator
             {
                 // Standalone users launch ParticipantSimulator.exe. Helper 2.12 requires a known process name.
                 string path = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Helper-2.12", "Zoom.exe");
-                string options = string.Join(" ", args.Where(a => a == "--english" || a == "--item-container"));
+                string options = PanelTrace.Options(args);
                 Process.Start(new ProcessStartInfo(path, options) { UseShellExecute = false }).Dispose();
                 return;
             }
@@ -59,23 +56,39 @@ namespace ParticipantSimulator
             Localize.SetLanguage(args.Contains("--english") ? "en" : "de", app.Resources);
             using (var stream = typeof(Simulator).Assembly.GetManifestResourceStream("Theme.xaml"))
                 app.Resources.MergedDictionaries.Add((ResourceDictionary)System.Windows.Markup.XamlReader.Load(stream));
-            var simulator = new Simulator(args.Contains("--item-container"), args.Contains("--paired"), releasePanel);
-            using (simulator.meeting)
+            bool paired = args.Contains("--paired");
+            string recording = PanelTrace.InputFile(args);
+            NativeWindow window;
+            if (recording == null)
+                window = new Simulator(args.Contains("--item-container"), paired, releasePanel, args.Contains("--focusable")).meeting;
+            else
             {
-                simulator.meeting.Closed += delegate { app.Dispatcher.BeginInvokeShutdown(DispatcherPriority.Background); };
-                simulator.meeting.Show();
+                PanelTrace trace;
+                try { trace = PanelTrace.Load(recording); }
+                catch (Exception error)
+                {
+                    if (!(error is IOException || error is InvalidDataException || error is UnauthorizedAccessException || error is ArgumentException ||
+                        error is System.Runtime.Serialization.SerializationException)) throw;
+                    MessageBox.Show(Localize.Get("InvalidRecording"), Localize.Get("Title"));
+                    return;
+                }
+                Localize.SetLanguage(trace.English ? "en" : "de", app.Resources);
+                window = new PanelReplay(trace, paired, releasePanel).Window;
+            }
+            using (window)
+            {
+                window.Closed += delegate { app.Dispatcher.BeginInvokeShutdown(DispatcherPriority.Background); };
+                window.Show();
                 Dispatcher.Run();
             }
         }
 
-        private Simulator(bool itemContainer, bool paired, bool releasePanel)
+        private Simulator(bool itemContainer, bool paired, bool releasePanel, bool focusable)
         {
-            list = new ParticipantList(itemContainer, ShowMore) { Width = 372 };
+            list = new ParticipantList(itemContainer, ShowMore) { Width = 372, FocusableRows = focusable };
             AutomationProperties.SetName(list, Localize.Get("List"));
-            var panel = new DockPanel { Background = Brushes.White };
-            DockPanel.SetDock(heading, Dock.Top);
-            panel.Children.Add(heading);
-            panel.Children.Add(list);
+            panel = new ParticipantPanel(AddCaller, list.MuteAll, ToggleList) { Width = 372 };
+            panel.SetList(list);
 
             var controls = new StackPanel { Margin = new Thickness(14) };
             controls.Children.Add(new TextBlock
@@ -109,7 +122,8 @@ namespace ParticipantSimulator
             layout.Children.Add(new ScrollViewer { Content = controls, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
             string title = Localize.Get("Title") + (itemContainer ? " · ItemContainer" : " · Zoom 7.3");
             if (releasePanel) title += " · Helper 2.12";
-            meeting = new NativeWindow("ConfMultiTabContentWndClass", title, 604, 642, layout, IntPtr.Zero, false, paired);
+            meeting = new NativeWindow("ConfMultiTabContentWndClass", title, 604, 703 + ParticipantPanel.SurroundHeight,
+                layout, IntPtr.Zero, false, paired);
             meeting.Closed += arrival.Stop;
             arrival.Tick += delegate
             {
@@ -129,7 +143,7 @@ namespace ParticipantSimulator
             Reset();
         }
 
-        private static Button Command(string key, Action action, bool primary = false)
+        internal static Button Command(string key, Action action, bool primary = false)
         {
             var button = new Button
             {
@@ -155,7 +169,7 @@ namespace ParticipantSimulator
         private void UpdateHeading()
         {
             int count = people.Count(p => !p.IsGroup && p != pending) + (partial.IsChecked == true ? 1 : 0);
-            heading.Text = Localize.Format("Heading", count);
+            panel.SetCount(count);
         }
 
         private void Reset()
@@ -252,7 +266,7 @@ namespace ParticipantSimulator
         private void ToggleList()
         {
             bool hide = list.Visibility == Visibility.Visible;
-            list.Visibility = heading.Visibility = hide ? Visibility.Collapsed : Visibility.Visible;
+            list.Visibility = panel.Visibility = hide ? Visibility.Collapsed : Visibility.Visible;
             visibility.Content = Localize.Get(hide ? "Show" : "Hide");
         }
 

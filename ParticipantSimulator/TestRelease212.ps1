@@ -1,6 +1,7 @@
 ﻿param(
     [string]$Helper = (Join-Path $PSScriptRoot '..\build\v2.12.0.0\Zoom-Phone-Helper.exe'),
-    [switch]$TestInput
+    [switch]$TestInput,
+    [switch]$IsolatedWindow
 )
 
 $ErrorActionPreference = 'Stop'
@@ -10,7 +11,8 @@ $panel = Join-Path $folder 'Helper-2.12\Zoom.exe'
 if ((Get-FileHash -LiteralPath $panel).Hash -ne (Get-FileHash -LiteralPath (Join-Path $folder 'ParticipantSimulator.exe')).Hash) {
     throw 'Rebuild the participant simulator before testing.'
 }
-if (Get-Process -Name 'Zoom-Phone-Helper' -ErrorAction SilentlyContinue) {
+if ($IsolatedWindow -and $TestInput) { throw 'The isolated window test is read-only for the release scanner.' }
+if (!$IsolatedWindow -and (Get-Process -Name 'Zoom-Phone-Helper' -ErrorAction SilentlyContinue)) {
     throw 'Close the regular Helper before testing to avoid simultaneous Autopilot actions.'
 }
 
@@ -35,14 +37,26 @@ $instance = [Reflection.BindingFlags]'Instance,NonPublic'
 $scanType = $core.GetType('ZoomHelper.ZoomParticipantScan', $true)
 $read = $scanType.GetMethod('Read', $static)
 $participant = $core.GetType('ZoomHelper.ZoomParticipant', $true)
-if ($scanType.GetProperty('HasParticipantList', $instance).GetValue($read.Invoke($null, $null), $null)) {
+if ($IsolatedWindow) {
+    # Use the release's exact per-window reader without enumerating unrelated meetings.
+    $panel = Join-Path $folder 'ParticipantSimulator.exe'
+    $readWindow = $scanType.GetMethod('ReadWindow', $instance)
+    $createScan = $scanType.GetConstructors($instance)[0]
+    $visible = [Enum]::Parse($core.GetType('ZoomHelper.ZoomWindowPresence', $true), 'Visible')
+}
+elseif ($scanType.GetProperty('HasParticipantList', $instance).GetValue($read.Invoke($null, $null), $null)) {
     throw 'Another participant list is already open.'
 }
 
 function Wait-ReleaseScan([string]$suffixes, [bool]$complete, [int]$expectedRows = 0) {
     $timer = [Diagnostics.Stopwatch]::StartNew()
     do {
-        $scan = $read.Invoke($null, $null)
+        if ($IsolatedWindow) {
+            if ($child.HasExited) { throw 'Simulator closed during the test.' }
+            $scan = $createScan.Invoke(@($true, $visible))
+            [void]$readWindow.Invoke($scan, @($window, $window, $false))
+        }
+        else { $scan = $read.Invoke($null, $null) }
         $panels = $scanType.GetField('panels', $instance).GetValue($scan)
         if ($panels.Count -gt 1 -or ($panels.Count -eq 1 -and !$panels.ContainsKey($window))) {
             throw 'Unexpected participant window.'
@@ -64,6 +78,7 @@ function Wait-ReleaseScan([string]$suffixes, [bool]$complete, [int]$expectedRows
 
 function Invoke-Scenario([string]$id) {
     $root = [System.Windows.Automation.AutomationElement]::FromHandle($window)
+    if ($child.HasExited -or $root.Current.ProcessId -ne $child.Id) { throw 'Unexpected simulator owner.' }
     $condition = [System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::AutomationIdProperty, $id)
     $button = $root.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $condition)
     $button.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
@@ -101,7 +116,8 @@ function Confirm-MissedCallerAfterScroll($beforeScroll) {
     throw 'The last caller did not move into the list viewport.'
 }
 
-$child = [Diagnostics.Process]::Start([IO.Path]::GetFullPath($panel))
+$arguments = if ($IsolatedWindow) { '--isolated' } else { '' }
+$child = [Diagnostics.Process]::Start([IO.Path]::GetFullPath($panel), $arguments)
 try {
     if (!$child.WaitForInputIdle(8000)) { throw 'Simulator did not start.' }
     $startup = [Diagnostics.Stopwatch]::StartNew()
@@ -113,7 +129,8 @@ try {
     } while ($startup.ElapsedMilliseconds -lt 5000)
     if ($window -eq [IntPtr]::Zero) { throw 'Missing simulator window.' }
     $scan = Wait-ReleaseScan '9025' $true
-    Write-Output 'PASS  2.12 discovers the simulator and its visible caller.'
+    if ($IsolatedWindow) { Write-Output 'PASS  The 2.12 window reader recognizes the isolated list and its caller.' }
+    else { Write-Output 'PASS  2.12 discovers the simulator and its visible caller.' }
 
     if ($TestInput) {
         $row = $scanType.GetField('Participants', $instance).GetValue($scan)[0]

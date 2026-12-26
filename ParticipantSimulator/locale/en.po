@@ -18,6 +18,22 @@ msgctxt "Cancel"
 msgid "Cancel"
 msgstr "Cancel"
 
+msgctxt "Invite"
+msgid "Invite"
+msgstr "Invite"
+
+msgctxt "MuteAll"
+msgid "Mute all"
+msgstr "Mute all"
+
+msgctxt "Collapse"
+msgid "Collapse or expand"
+msgstr "Collapse or expand"
+
+msgctxt "Close"
+msgid "Close"
+msgstr "Close"
+
 msgctxt "Controls"
 msgid "Test scenarios"
 msgstr "Test scenarios"
@@ -110,6 +126,30 @@ msgctxt "Rename"
 msgid "Rename"
 msgstr "Rename"
 
+msgctxt "Replay"
+msgid "Replay"
+msgstr "Replay"
+
+msgctxt "Frame"
+msgid "Step {0} of {1} · {2} ms"
+msgstr "Step {0} of {1} · {2} ms"
+
+msgctxt "NextFrame"
+msgid "Next step"
+msgstr "Next step"
+
+msgctxt "Play"
+msgid "Play"
+msgstr "Play"
+
+msgctxt "Pause"
+msgid "Pause"
+msgstr "Pause"
+
+msgctxt "InvalidRecording"
+msgid "Unable to open the participant recording."
+msgstr "Unable to open the participant recording."
+
 msgctxt "Reset"
 msgid "Reset"
 msgstr "Reset"
@@ -122,9 +162,45 @@ msgctxt "Show"
 msgid "Show list"
 msgstr "Show list"
 
+msgctxt "ParticipantOptions"
+msgid "More options for {0}"
+msgstr "More options for {0}"
+
+msgctxt "Unmute"
+msgid "Unmute"
+msgstr "Unmute"
+
+msgctxt "Mute"
+msgid "Mute"
+msgstr "Mute"
+
+msgctxt "StartVideo"
+msgid "Start video"
+msgstr "Start video"
+
+msgctxt "StopVideo"
+msgid "Stop video"
+msgstr "Stop video"
+
+msgctxt "Muted"
+msgid "muted"
+msgstr "muted"
+
+msgctxt "Unmuted"
+msgid "unmuted"
+msgstr "unmuted"
+
+msgctxt "VideoOff"
+msgid "video off"
+msgstr "video off"
+
+msgctxt "VideoOn"
+msgid "video on"
+msgstr "video on"
+
 msgctxt "State"
-msgid "muted, video off, more options"
-msgstr "muted, video off, more options"
+msgid "{0}, {1}, more options"
+msgstr "{0}, {1}, more options"
 
 msgctxt "Title"
 msgid "Participant simulator"

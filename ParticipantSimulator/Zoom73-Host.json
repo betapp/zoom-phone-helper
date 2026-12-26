@@ -1,0 +1,27 @@
+{
+  "English": false,
+  "Format": 1,
+  "Frames": [
+    {
+      "Count": 1,
+      "Focusable": false,
+      "Height": 703,
+      "ListId": 1,
+      "Milliseconds": 0,
+      "Rows": [
+        {
+          "Focusable": false,
+          "Height": 46,
+          "Id": 2,
+          "Kind": 1,
+          "Offscreen": false,
+          "Options": 1,
+          "Width": 368
+        }
+      ],
+      "Scroll": 0,
+      "SelectionRequired": true,
+      "Width": 372
+    }
+  ]
+}

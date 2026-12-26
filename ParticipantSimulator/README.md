@@ -1,6 +1,41 @@
 # Teilnehmer-Simulator
 
-Der Simulator stellt die Windows-Schnittstellen der Zoom-Teilnehmerliste mit erfundenen Testdaten bereit. Er benötigt einen interaktiven Windows-Desktop mit .NET Framework 4.8.
+Der Simulator bildet die Windows-Schnittstellen der Zoom-Teilnehmerliste mit Testdaten nach. Er benötigt einen interaktiven Windows-Desktop mit .NET Framework 4.8. Für den direkten Vergleich mit einem Meeting gibt es einen rein lesenden Recorder und eine isolierte Wiedergabe.
+
+## Ein echtes Meeting mit dem Simulator vergleichen
+
+Im Projektordner einmal bauen. Der zweite Befehl überprüft die anonymisierte Messung der Host-Zeile aus Zoom Workplace 7.3.0.55624.
+
+~~~powershell
+.\ParticipantSimulator\Build.ps1 -Test
+.\build\ParticipantSimulator\SimulatorTests.exe --verify .\build\ParticipantSimulator\Zoom73-Host.json
+~~~
+
+Für eine eigene Messung ein Testmeeting mit genau einer sichtbaren Teilnehmerliste öffnen. Den Einzelstart für Helper 2.12 vorher schließen, da auch er sich als Zoom-Prozess meldet. Der folgende Aufruf zeichnet 60 Sekunden lang Änderungen auf. Ohne Sekundenangabe wird einmal gemessen. Der Recorder überschreibt keine vorhandene Datei.
+
+~~~powershell
+$aufnahme = Join-Path $PWD ('build\ParticipantSimulator\Zoom-' + (Get-Date -Format yyyyMMdd-HHmmss) + '.json')
+.\build\ParticipantSimulator\RecordParticipants.exe $aufnahme 60
+~~~
+
+Für den Fehler mit späten Anrufern die Liste zuerst oben stehen lassen. Einen Anrufer beitreten lassen, einige Sekunden warten, dann nach unten scrollen, bis die Nummer sichtbar ist. Nach einigen Sekunden wieder nach oben scrollen. Die Ausgabe nennt für jede Änderung den Messzeitpunkt, die Anzahl der erreichbaren Zeilen, die Überschrift als Zahl, die Größe des Listenbereichs, den Scrollversatz und die Anzahl der erkannten Telefonzeilen.
+
+~~~powershell
+.\build\ParticipantSimulator\SimulatorTests.exe --verify $aufnahme
+.\build\ParticipantSimulator\SimulatorHelper.exe --replay $aufnahme
+~~~
+
+Der Vergleich startet einen eigenen isolierten Prozess, ruft jeden gespeicherten Zustand auf und liest ihn erneut über UI Automation. Er prüft Reihenfolge und Identitäten, Zeilenart, Anzahl, Auswahl, Fokusfähigkeit, Größe, Scrollversatz, Sichtbarkeit, Audio- und Videostatus und das Vorhandensein der Optionsschaltfläche. Die synthetischen Rufnummern erhalten gleiche und konkurrierende Endziffern. Bei Abweichungen endet der Test mit einem Fehler und nennt den betroffenen Schritt.
+
+**Nächster Schritt** wechselt zum nächsten gespeicherten Zustand. **Abspielen** verwendet die gemessenen Zeitabstände. **Zurücksetzen** beginnt erneut bei der ersten Aufnahme. Zum Testen ohne Helper kann man das Fenster separat öffnen.
+
+~~~powershell
+.\build\ParticipantSimulator\ParticipantSimulator.exe --isolated --replay $aufnahme
+~~~
+
+Der Recorder liest nur öffentliche Windows-UI-Automation-Eigenschaften. Er setzt keinen Fokus, scrollt nicht und sendet keine Eingaben. Die JSON-Datei enthält keine Originalnamen, Telefonnummern, Fenstertitel oder Windows-Laufzeit-IDs. Zeilen erhalten fortlaufende Kennungen. Zeitpunkte sind relativ zum Start der Messung. Die Dateien unter dem Build-Ordner bleiben lokal. Auch anonymisierte Aufnahmen können Teilnehmerzahlen und Beitrittszeiten erkennen lassen.
+
+Die Aufnahme ist für die direkt zugängliche deutsch- oder englischsprachige Liste mit Selection ausgelegt. Pro Aufnahme sind bis zu 300 Sekunden, 600 unterschiedliche Zustände und 2.000 Zeilen je Zustand vorgesehen. Zwischen Abfragen liegen mindestens 500 ms. Kürzere Zwischenzustände können fehlen. Die Abmessungen werden auf 96 DPI umgerechnet. Für einen genauen Vergleich sollte der Simulator auf dem Desktop ausreichend Platz haben.
 
 ## Mit der veröffentlichten Version 2.12 testen
 
@@ -78,9 +113,19 @@ Für einen separaten Test der veröffentlichten Version alle Teilnehmerfenster u
 .\ParticipantSimulator\TestRelease212.ps1 -TestInput
 ```
 
+Um den Fensterscanner der veröffentlichten Version 2.12 bei laufendem Zoom zu testen, gibt es einen isolierten Modus. Er ruft den originalen Leser nur für das selbst gestartete Testfenster auf. Die globale Prozesssuche und Maus- und Tastatureingaben bleiben dabei außen vor.
+
+~~~powershell
+.\ParticipantSimulator\TestRelease212.ps1 -IsolatedWindow
+~~~
+
 ## Abgleich und Grenzen
 
-Beim lokalen Vergleich mit Zoom Workplace 7.3.0.55624 unter Windows zeigte das Meetingfenster die Klasse `ConfMultiTabContentWndClass`. Die Teilnehmerzahl stand in einem separaten Text. Die 372 Pixel breite Liste lieferte `Selection`, die 46 Pixel hohen Zeilen `SelectionItem`. Die Schaltfläche für weitere Optionen war ein verschachtelter `SplitButton`. Das Menü und der Umbenennungsdialog nutzen die Fensterklassen `WCN_ModelessWnd` und `zChangeNameWndClass`.
+Beim lokalen Vergleich mit Zoom Workplace 7.3.0.55624 unter Windows zeigte das Meetingfenster die Klasse **ConfMultiTabContentWndClass**. Der Messstand vom 26.12.2026 umfasste einen Host. Die Teilnehmerzahl stand in einem separaten Text. Der Listenbereich maß 372 × 703 Pixel, die Host-Zeile 368 × 46 Pixel mit zwei Pixeln Abstand zum Listenrand. Die Liste meldete **Selection** mit erforderlicher Einzelauswahl, zu Beginn jedoch ohne ausgewählte Zeile. Die Host-Zeile bot nur **SelectionItem**. Die zehn darunterliegenden Objekte und die Positionen von Avatar, Mikrofon, Video und **Weitere Optionen** werden im Integrationstest geprüft. Die nachgebauten Schaltflächen bedienen ausschließlich lokale Testdaten. **Einladen** ergänzt einen Testteilnehmer.
+
+**Hochscrollen** hängt von den angebotenen Schnittstellen ab. Im gemessenen Zustand meldete Zoom weder die Liste noch die Host-Zeile als per Tastatur fokussierbar. Der Helper kann den Weg über den Fokus in diesem Fall nicht nutzen. Der Simulator bildet dies im Standardmodus nach und testet den Fokusweg separat mit einer fokussierbaren ersten Zeile. Ob sich diese Eigenschaft im echten Zoom bei langen Listen ändert, ist bislang offen.
+
+Die Fensterklassen **WCN_ModelessWnd** und **zChangeNameWndClass** für Menü und Umbenennungsdialog stammen aus den früheren Messungen. Der Recorder erfasst die Zustände der Liste. Menü, Dialog, Audio und Video sind lokale Simulationen. Es gibt keine Netzverbindung zu einem Meeting. Ein erfolgreicher Vergleich bestätigt die geprüften Eigenschaften der Aufnahme. Er belegt keine vollständige Übereinstimmung aller Zoom-Funktionen.
 
 Der Simulator bildet die für den Helper relevanten Merkmale mit Win32 und WPF nach. Die Zusatzzeilen beim Beitritt sind als Warteraum modelliert. Das Verhalten bei 100 Teilnehmern und der optionale `ItemContainer` sind synthetische Testfälle. Interne Zoom-Abläufe, Netzwerklatenz, Berechtigungen und die genaue Darstellung anderer Clientversionen werden nicht simuliert. Laufzeiten im Simulator sagen wenig über die Dauer in einem echten Meeting aus.
 
