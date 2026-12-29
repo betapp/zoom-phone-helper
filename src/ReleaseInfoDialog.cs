@@ -17,10 +17,11 @@ namespace ZoomHelper
         private static readonly Regex InlineMarkup = new Regex(@"\x60([^\x60]+)\x60|\*\*([^*]+)\*\*|\[([^\]]+)\]\([^)]+\)");
 
         internal static void Show(DialogHost dialogs, string title, string summary, Version version, string notes,
-            Func<Action<string>, Task> installUpdate = null)
+            Func<Action<string>, Task> installUpdate = null, bool urgent = false)
         {
             var view = Program.Load<Border>("ReleaseInfo.xaml");
-            ((TextBlock)view.FindName("ReleaseTitle")).Text = title;
+            var heading = (TextBlock)view.FindName("ReleaseTitle");
+            heading.Text = title;
             ((TextBlock)view.FindName("ReleaseSummary")).Text = summary;
             ((TextBlock)view.FindName("NotesHeading")).Text = Localize.Format("ReleaseNotesHeading", version);
 
@@ -48,7 +49,13 @@ namespace ZoomHelper
 
             var progress = (FrameworkElement)view.FindName("UpdateProgress");
             var status = (TextBlock)view.FindName("UpdateProgressText");
-            accept.Content = Localize.Get("UpdateInstallRestart");
+            if (urgent)
+            {
+                heading.SetResourceReference(TextBlock.ForegroundProperty, "Warning");
+                view.SetResourceReference(Border.BorderBrushProperty, "Warning");
+                cancel.Content = Localize.Get("UpdateLater");
+            }
+            accept.Content = Localize.Get(urgent ? "UpdateNow" : "UpdateInstallRestart");
             cancel.Click += delegate { dialogs.Close(); };
             accept.Click += async delegate
             {

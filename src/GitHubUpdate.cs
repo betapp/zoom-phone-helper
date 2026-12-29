@@ -33,16 +33,19 @@ namespace ZoomHelper
         internal readonly Version Version;
         internal readonly string Digest;
         internal readonly bool IsImportant;
+        internal readonly bool IsUrgent;
         private readonly Uri downloadUrl;
         private readonly long size;
 
-        private GitHubUpdate(Version version, string digest, Uri downloadUrl, long size, bool isImportant)
+        private GitHubUpdate(Version version, string digest, Uri downloadUrl, long size, Version installed, string notes)
         {
             Version = version;
             Digest = digest;
             this.downloadUrl = downloadUrl;
             this.size = size;
-            IsImportant = isImportant;
+            IsUrgent = notes.IndexOf("<!-- zoom-helper:urgent -->", StringComparison.OrdinalIgnoreCase) >= 0;
+            IsImportant = IsUrgent || version.Major != installed.Major || version.Minor != installed.Minor ||
+                notes.IndexOf("<!-- zoom-helper:important -->", StringComparison.OrdinalIgnoreCase) >= 0;
         }
 
         internal static GitHubRelease Check(string projectUrl, Version installed)
@@ -75,9 +78,8 @@ namespace ZoomHelper
                 !IsDigest(assetFile.Digest.Substring(7)))
                 throw new InvalidDataException("Invalid GitHub release asset.");
 
-            bool important = version.Major != installed.Major || version.Minor != installed.Minor ||
-                (release.Body ?? "").IndexOf("<!-- zoom-helper:important -->", StringComparison.OrdinalIgnoreCase) >= 0;
-            var update = new GitHubUpdate(version, assetFile.Digest.Substring(7), expected, assetFile.Size, important);
+            var update = new GitHubUpdate(version, assetFile.Digest.Substring(7), expected, assetFile.Size,
+                installed, release.Body ?? "");
             return new GitHubRelease(version, release.Body, update);
         }
 

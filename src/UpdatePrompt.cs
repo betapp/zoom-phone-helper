@@ -18,6 +18,8 @@ namespace ZoomHelper
         private readonly Action saveWindow;
         private readonly Action restart;
         private readonly Func<GitHubRelease> findRelease;
+        private readonly UpdateInstaller installer;
+        private Version urgentVersion;
         private GitHubRelease latest;
         private GitHubUpdate Available { get { return latest == null ? null : latest.Update; } }
         private bool checking;
@@ -27,16 +29,22 @@ namespace ZoomHelper
         private bool closed;
 
         internal UpdatePrompt(Window window, DialogHost dialogs, Func<bool> zoomIsRenaming,
-            Action saveWindow, Action restart, Func<GitHubRelease> findRelease = null)
+            Action saveWindow, Action restart, Func<GitHubRelease> findRelease = null, UpdateInstaller installer = null)
         {
             this.dialogs = dialogs;
             this.zoomIsRenaming = zoomIsRenaming;
             this.saveWindow = saveWindow;
             this.restart = restart;
             this.findRelease = findRelease ?? FindRelease;
+            this.installer = installer ?? new UpdateInstaller(UpdateInstaller.RunningExecutable);
             hint = (Button)window.FindName("PatchUpdateNotice");
-            hint.Click += delegate
+            hint.Click += async delegate
             {
+                if (Available == null)
+                {
+                    await Check(true);
+                    return;
+                }
                 showUpdatePending = true;
                 ShowUpdateWhenReady();
             };
@@ -55,12 +63,23 @@ namespace ZoomHelper
             checking = true;
             try
             {
+                if (latest == null && urgentVersion == null)
+                {
+                    urgentVersion = installer.ReadUrgentReminder();
+                    if (urgentVersion != null) RefreshText();
+                }
                 var release = await Task.Run(findRelease);
                 if (closed || installing)
                     return;
 
                 latest = release;
                 var update = Available;
+                var urgent = update != null && update.IsUrgent ? update.Version : null;
+                if (urgent != urgentVersion)
+                {
+                    urgentVersion = urgent;
+                    installer.SaveUrgentReminder(urgent);
+                }
                 showUpdatePending = update != null && (update.IsImportant || interactiveCheck || showUpdatePending);
                 RefreshText();
                 ShowUpdateWhenReady();
@@ -86,9 +105,17 @@ namespace ZoomHelper
         internal void RefreshText()
         {
             var available = Available;
-            hint.Visibility = available != null && !available.IsImportant ? Visibility.Visible : Visibility.Collapsed;
-            if (hint.Visibility == Visibility.Visible)
-                hint.Content = Localize.Format("PatchUpdateHint", available.Version);
+            bool urgent = urgentVersion != null;
+            if (!urgent && (available == null || available.IsImportant))
+            {
+                hint.Visibility = Visibility.Collapsed;
+                return;
+            }
+            hint.Content = Localize.Format(urgent ? "UrgentUpdateHint" : "PatchUpdateHint", urgentVersion ?? available.Version);
+            hint.SetResourceReference(Button.ForegroundProperty, urgent ? "Warning" : "Accent");
+            hint.SetResourceReference(Button.BorderBrushProperty, urgent ? "Warning" : "Stroke");
+            hint.HorizontalAlignment = urgent ? HorizontalAlignment.Stretch : HorizontalAlignment.Left;
+            hint.Visibility = Visibility.Visible;
         }
 
         internal void ShowUpdateWhenReady()
@@ -98,10 +125,11 @@ namespace ZoomHelper
                 return;
 
             showUpdatePending = false;
-            string title = Localize.Get(update.IsImportant ? "ImportantUpdateTitle" : "UpdateAvailableTitle");
-            ReleaseInfoDialog.Show(dialogs, title,
-                Localize.Format("ImportantUpdateMessage", update.Version), update.Version, latest.Notes,
-                status => InstallAvailable(update, status));
+            string title = update.IsUrgent ? "UrgentUpdateTitle" :
+                update.IsImportant ? "ImportantUpdateTitle" : "UpdateAvailableTitle";
+            string message = update.IsUrgent ? "UrgentUpdateMessage" : "ImportantUpdateMessage";
+            ReleaseInfoDialog.Show(dialogs, Localize.Get(title), Localize.Format(message, update.Version),
+                update.Version, latest.Notes, status => InstallAvailable(update, status), update.IsUrgent);
         }
 
         private async Task InstallAvailable(GitHubUpdate update, Action<string> showStatus)
@@ -116,7 +144,6 @@ namespace ZoomHelper
             try
             {
                 showStatus(Localize.Format("UpdateDownloading", update.Version));
-                var installer = new UpdateInstaller(UpdateInstaller.RunningExecutable);
                 await Task.Run(() => installer.Stage(update));
                 showStatus(Localize.Get("UpdateRestarting"));
                 await WaitForZoomRename(zoomIsRenaming, TimeSpan.FromSeconds(30));

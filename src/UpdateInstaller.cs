@@ -21,6 +21,7 @@ namespace ZoomHelper
         private string Candidate { get { return Path.Combine(directory, "Pending.exe"); } }
         private string Worker { get { return Path.Combine(directory, "Install.exe"); } }
         private string Backup { get { return Path.Combine(directory, "Previous.exe"); } }
+        private string Reminder { get { return Path.Combine(directory, "Urgent.txt"); } }
 
         internal UpdateInstaller(string executable)
         {
@@ -31,6 +32,43 @@ namespace ZoomHelper
         internal static string RunningExecutable
         {
             get { return Assembly.GetEntryAssembly().Location; }
+        }
+
+        // A reminder may survive an offline restart. Only fresh GitHub metadata can authorize a download.
+        internal Version ReadUrgentReminder()
+        {
+            try
+            {
+                var file = new FileInfo(Reminder);
+                Version version;
+                if (file.Exists && file.Length <= 32 && Version.TryParse(File.ReadAllText(file.FullName), out version) &&
+                    version.Build >= 0 && version.Revision < 0)
+                {
+                    if (version > Program.AppVersion) return version;
+                    SaveUrgentReminder(null);
+                }
+            }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+            return null;
+        }
+
+        internal void SaveUrgentReminder(Version version)
+        {
+            try
+            {
+                if (version == null)
+                {
+                    if (File.Exists(Reminder)) File.Delete(Reminder);
+                    return;
+                }
+                Directory.CreateDirectory(directory);
+                var bytes = System.Text.Encoding.ASCII.GetBytes(version.ToString());
+                AtomicFile.Write(Reminder, File.Exists(Reminder), stream => stream.Write(bytes, 0, bytes.Length));
+            }
+            // Read-only installations still show the reminder for the current session.
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
         }
 
         internal void Stage(GitHubUpdate update)

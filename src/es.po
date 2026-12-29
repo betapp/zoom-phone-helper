@@ -872,6 +872,26 @@ msgctxt "ImportantUpdateMessage"
 msgid "Version {0} is available. You can install it now and restart Zoom Phone Helper."
 msgstr "La versión {0} está disponible. Puedes instalarla ahora y reiniciar Zoom Phone Helper."
 
+msgctxt "UrgentUpdateTitle"
+msgid "Urgent update"
+msgstr "Actualización urgente"
+
+msgctxt "UrgentUpdateMessage"
+msgid "Please install version {0} as soon as possible. Zoom Phone Helper will restart after the update."
+msgstr "Instala la versión {0} lo antes posible. Zoom Phone Helper se reiniciará tras la actualización."
+
+msgctxt "UrgentUpdateHint"
+msgid "Urgent · Update to {0}"
+msgstr "Urgente · Actualizar a {0}"
+
+msgctxt "UpdateNow"
+msgid "Update now"
+msgstr "Actualizar ahora"
+
+msgctxt "UpdateLater"
+msgid "Later"
+msgstr "Más tarde"
+
 msgctxt "UpdateInstallRestart"
 msgid "Update"
 msgstr "Actualizar"
@@ -925,8 +945,8 @@ msgid "Windows could not start the updater. Error {0}."
 msgstr "Windows no pudo iniciar el actualizador. Error {0}."
 
 msgctxt "EmbeddedReleaseNotes"
-msgid "### Contacts\n\n- Save contacts with three or four trailing digits. Leading zeros are preserved.\n- Profiles containing three-digit entries open again. If several contacts or callers match, the helper waits for you to choose.\n\n### Zoom checks\n\n- Set the check interval for each profile in the app menu. The slider offers 10 to 60 seconds in 10-second steps. The default is 10 seconds.\n- After every check, the helper scrolls the Zoom participant list back to the top, even when no one is renamed."
-msgstr "### Contactos\n\n- Puedes guardar contactos con los tres o cuatro últimos dígitos. Se conservan los ceros iniciales.\n- Vuelven a abrirse los perfiles con entradas de tres dígitos. Si coinciden varios contactos o llamadas, la asignación queda en tus manos.\n\n### Revisiones de Zoom\n\n- En el menú puedes ajustar el intervalo de revisión de cada perfil con el control deslizante de 10 a 60 segundos en pasos de 10 segundos. El valor predeterminado es de 10 segundos.\n- Tras cada comprobación, la lista de participantes de Zoom vuelve al principio, aunque no se haya cambiado ningún nombre."
+msgid "### Urgent updates\n\n- When a release is marked as urgent, Zoom Phone Helper highlights it at startup and recommends updating now.\n- If you choose **Later**, a highlighted reminder stays in the main window. Select it to reopen the release notes and start the update."
+msgstr "### Actualizaciones urgentes\n\n- Cuando una versión se marca como urgente, Zoom Phone Helper la destaca al iniciarse y recomienda instalarla de inmediato.\n- Si eliges **Más tarde**, verás un aviso destacado en la ventana principal. Selecciónalo para volver a leer las novedades e iniciar la actualización."
 
 msgctxt "UpdateReleaseNotReachable"
 msgid "GitHub could not deliver the release (HTTP 404). Automatic updates need a publicly accessible release."

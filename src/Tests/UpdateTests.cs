@@ -19,6 +19,13 @@ namespace ZoomHelper.Tests
         internal static void Run()
         {
             TestRunner.Run("Updates compare numeric versions and select the official EXE", LatestRelease);
+            TestRunner.Run("Only explicit urgent flags escalate an update", UrgentFlag);
+            TestRunner.RunWindow("Urgent updates wait for renames and keep a localized reminder after deferral", window =>
+            {
+                using (var folder = new TestFolder())
+                    UrgentDialog(window, new UpdateInstaller(folder.File("Helper.exe")));
+            });
+            TestRunner.RunWindow("An offline restart keeps the urgent reminder until a fresh check resolves it", OfflineReminder);
             TestRunner.Run("Release tags and Windows file metadata agree on three version components", ReleaseVersions);
             TestRunner.Run("Updates require exactly one Zoom Phone Helper executable", ReleaseAssetNames);
             TestRunner.RunWindow("The update notice and manual check open the release notes before installing", UpdateDialogEntryPoints);
@@ -38,12 +45,113 @@ namespace ZoomHelper.Tests
             Assert.Equal(new string('a', 64), candidate.Digest, "Read the expected digest.");
             Assert.True(!candidate.IsImportant, "A routine patch appears inline.");
             Assert.True(Read(release, new Version(2, 9, 0)).Update.IsImportant, "A newer minor version is important.");
-            string urgent = release.Replace("{\"tag_name\"", "{\"body\":\"<!-- zoom-helper:important -->\",\"tag_name\"");
-            Assert.True(Read(urgent, new Version(2, 10, 9)).Update.IsImportant, "The release can flag an urgent patch.");
-            var latest = Read(urgent, candidate.Version);
+            const string important = "<!-- zoom-helper:important -->";
+            Assert.True(WithNotes(important, new Version(2, 10, 9)).Update.IsImportant, "The important marker promotes a patch.");
+            var latest = WithNotes(important, candidate.Version);
             Assert.True(latest.Update == null, "Do not reinstall the same version.");
             Assert.True(latest.Notes.Contains("zoom-helper:important"), "Keep release notes even when the version is current.");
             Assert.True(Read(release, new Version(2, 11, 0)).Update == null, "Do not downgrade.");
+        }
+
+        private static GitHubRelease WithNotes(string notes, Version installed, Version version = null)
+        {
+            string release = ReleaseDocument(Project, new string('a', 64));
+            if (version != null) release = release.Replace(Tag, "v" + version);
+            return Read(release.Insert(1, "\"body\":\"" + notes + "\","), installed);
+        }
+
+        private static void UrgentFlag()
+        {
+            const string urgent = "<!-- zoom-helper:urgent -->";
+            var patch = new Version(2, 10, 9);
+            var update = WithNotes(urgent, patch).Update;
+            Assert.True(update.IsUrgent && update.IsImportant, "An urgent patch must prompt at startup.");
+            Assert.True(WithNotes("<!-- zoom-helper:important -->\\n<!-- zoom-helper:URGENT -->", new Version(2, 9, 0)).Update.IsUrgent,
+                "The urgent flag takes precedence over both the important marker and a minor upgrade.");
+            Assert.True(!WithNotes("<!-- zoom-helper:important -->", patch).Update.IsUrgent, "Important remains a separate level.");
+            Assert.True(!WithNotes("Urgent updates are supported.", patch).Update.IsImportant, "Prose cannot flag an update.");
+            Assert.True(WithNotes(urgent, update.Version).Update == null, "Urgency cannot force a reinstall.");
+        }
+
+        private static void UrgentDialog(Window window, UpdateInstaller installer)
+        {
+            var dialogs = new DialogHost(window);
+            var hint = (Button)window.FindName("PatchUpdateNotice");
+            var host = (ContentControl)window.FindName("DialogContent");
+            var installed = Program.AppVersion;
+            var next = new Version(installed.Major, installed.Minor, installed.Build + 1);
+            var release = WithNotes("<!-- zoom-helper:urgent -->\\nFix for callers.", installed, next);
+            bool renaming = true;
+            var prompt = new UpdatePrompt(window, dialogs, () => renaming, () => { }, () => { }, () => release, installer);
+            TestRunner.Wait(prompt.Check(false));
+            Assert.True(!dialogs.IsOpen, "An urgent update waits for a rename to finish.");
+            renaming = false;
+            prompt.ShowUpdateWhenReady();
+            var view = (FrameworkElement)host.Content;
+            Assert.Equal("Urgent update", ((TextBlock)view.FindName("ReleaseTitle")).Text, "Flag urgent patches explicitly.");
+            Assert.Equal(Localize.Format("UrgentUpdateMessage", release.Version), ((TextBlock)view.FindName("ReleaseSummary")).Text,
+                "Recommend the specific version.");
+            Assert.Equal("Update now", ((Button)view.FindName("AcceptRelease")).Content, "Offer immediate installation.");
+            var notes = ((FlowDocumentScrollViewer)view.FindName("NotesBody")).Document;
+            Assert.Equal("Fix for callers.", new System.Windows.Documents.TextRange(notes.ContentStart, notes.ContentEnd).Text.Trim(),
+                "Show the release notes without the flag.");
+            var later = (Button)view.FindName("CancelRelease");
+            Assert.Equal("Later", later.Content, "Deferring remains possible.");
+            later.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            prompt.ShowUpdateWhenReady();
+            Assert.True(!dialogs.IsOpen && hint.Visibility == Visibility.Visible, "Keep a reminder without reopening the dialog.");
+            Assert.Equal(Application.Current.FindResource("Warning"), hint.Foreground, "Highlight the reminder.");
+            Assert.Equal(HorizontalAlignment.Stretch, hint.HorizontalAlignment, "Use the full width for an urgent update.");
+            Assert.Equal(next, installer.ReadUrgentReminder(), "Keep the version for an offline restart.");
+            try
+            {
+                Localize.SetLanguage("de", Application.Current.Resources);
+                prompt.RefreshText();
+                Assert.Equal("Dringend · Update auf " + next, hint.Content, "The reminder follows the profile language.");
+                hint.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                view = (FrameworkElement)host.Content;
+                Assert.Equal("Dringendes Update", ((TextBlock)view.FindName("ReleaseTitle")).Text, "Reopen the urgent dialog.");
+                Assert.Equal("Jetzt aktualisieren", ((Button)view.FindName("AcceptRelease")).Content, "Localize the action.");
+                dialogs.Close();
+            }
+            finally { Localize.SetLanguage("en", Application.Current.Resources); }
+            release = WithNotes("Routine patch.", installed, next);
+            TestRunner.Wait(prompt.Check(false));
+            Assert.Equal(Application.Current.FindResource("Accent"), hint.Foreground, "An ordinary update clears the warning.");
+            Assert.True(!dialogs.IsOpen && hint.Visibility == Visibility.Visible, "A routine patch stays inline.");
+        }
+
+        private static void OfflineReminder(Window window)
+        {
+            using (var folder = new TestFolder())
+            {
+                string path = folder.File("Helper.exe");
+                var installed = Program.AppVersion;
+                var next = new Version(installed.Major, installed.Minor, installed.Build + 1);
+                var installer = new UpdateInstaller(path);
+                installer.SaveUrgentReminder(installed);
+                Assert.True(installer.ReadUrgentReminder() == null, "Installed updates leave no reminder.");
+                installer.SaveUrgentReminder(next);
+
+                var dialogs = new DialogHost(window);
+                var hint = (Button)window.FindName("PatchUpdateNotice");
+                int attempts = 0;
+                var prompt = new UpdatePrompt(window, dialogs, () => false, () => { }, () => { }, () =>
+                {
+                    if (++attempts == 1) throw new WebException("Offline");
+                    return new GitHubRelease(installed, "", null);
+                }, new UpdateInstaller(path));
+                TestRunner.Wait(prompt.Check(false));
+                Assert.True(!dialogs.IsOpen && hint.Visibility == Visibility.Visible, "Show only the reminder while offline.");
+                Assert.Equal(Localize.Format("UrgentUpdateHint", next), hint.Content, "Restore the pending version.");
+                var checkedAgain = new TaskCompletionSource<bool>();
+                dialogs.Changed += () => checkedAgain.TrySetResult(true);
+                hint.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                TestRunner.Wait(checkedAgain.Task);
+                Assert.Equal(2, attempts, "Clicking the cached reminder must check GitHub again.");
+                Assert.True(hint.Visibility == Visibility.Collapsed && installer.ReadUrgentReminder() == null,
+                    "Remove a withdrawn update from the window and disk.");
+            }
         }
 
         private static void ReleaseVersions()

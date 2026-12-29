@@ -872,6 +872,26 @@ msgctxt "ImportantUpdateMessage"
 msgid "Version {0} is available. You can install it now and restart Zoom Phone Helper."
 msgstr "Version {0} is available. You can install it now and restart Zoom Phone Helper."
 
+msgctxt "UrgentUpdateTitle"
+msgid "Urgent update"
+msgstr "Urgent update"
+
+msgctxt "UrgentUpdateMessage"
+msgid "Please install version {0} as soon as possible. Zoom Phone Helper will restart after the update."
+msgstr "Please install version {0} as soon as possible. Zoom Phone Helper will restart after the update."
+
+msgctxt "UrgentUpdateHint"
+msgid "Urgent · Update to {0}"
+msgstr "Urgent · Update to {0}"
+
+msgctxt "UpdateNow"
+msgid "Update now"
+msgstr "Update now"
+
+msgctxt "UpdateLater"
+msgid "Later"
+msgstr "Later"
+
 msgctxt "UpdateInstallRestart"
 msgid "Update"
 msgstr "Update"
@@ -925,8 +945,8 @@ msgid "Windows could not start the updater. Error {0}."
 msgstr "Windows could not start the updater. Error {0}."
 
 msgctxt "EmbeddedReleaseNotes"
-msgid "### Contacts\n\n- Save contacts with three or four trailing digits. Leading zeros are preserved.\n- Profiles containing three-digit entries open again. If several contacts or callers match, the helper waits for you to choose.\n\n### Zoom checks\n\n- Set the check interval for each profile in the app menu. The slider offers 10 to 60 seconds in 10-second steps. The default is 10 seconds.\n- After every check, the helper scrolls the Zoom participant list back to the top, even when no one is renamed."
-msgstr "### Contacts\n\n- Save contacts with three or four trailing digits. Leading zeros are preserved.\n- Profiles containing three-digit entries open again. If several contacts or callers match, the helper waits for you to choose.\n\n### Zoom checks\n\n- Set the check interval for each profile in the app menu. The slider offers 10 to 60 seconds in 10-second steps. The default is 10 seconds.\n- After every check, the helper scrolls the Zoom participant list back to the top, even when no one is renamed."
+msgid "### Urgent updates\n\n- When a release is marked as urgent, Zoom Phone Helper highlights it at startup and recommends updating now.\n- If you choose **Later**, a highlighted reminder stays in the main window. Select it to reopen the release notes and start the update."
+msgstr "### Urgent updates\n\n- When a release is marked as urgent, Zoom Phone Helper highlights it at startup and recommends updating now.\n- If you choose **Later**, a highlighted reminder stays in the main window. Select it to reopen the release notes and start the update."
 
 msgctxt "UpdateReleaseNotReachable"
 msgid "GitHub could not deliver the release (HTTP 404). Automatic updates need a publicly accessible release."

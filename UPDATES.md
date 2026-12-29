@@ -1,6 +1,11 @@
 # Portable updates
 
-Zoom Phone Helper checks the latest stable release from the configured [GitHub project](https://github.com/betapp/zoom-phone-helper) in the background on startup. A major or minor upgrade opens the update dialog. A patch shows a notice that opens the same dialog when selected. **Check for updates** opens the dialog whenever an update is available. Include `<!-- zoom-helper:important -->` in the release notes to open the dialog on startup for an urgent patch.
+Zoom Phone Helper checks the latest stable release from the configured [GitHub project](https://github.com/betapp/zoom-phone-helper) in the background on startup. A major or minor upgrade opens the update dialog. A patch shows a notice that opens the same dialog when selected. **Check for updates** opens the dialog whenever an update is available. The release notes control the priority of a newer version.
+
+- Add `<!-- zoom-helper:important -->` to open the regular important update dialog for a patch.
+- Add `<!-- zoom-helper:urgent -->` on its own line for an urgent release. Starting with 2.15.0, the helper highlights the dialog and recommends **Update now**. **Later** keeps a highlighted reminder in the main window. The user must confirm installation.
+- The reminder is shared across profiles. The helper keeps only the version in `.zoom-helper-update/Urgent.txt` beside the EXE. After an offline restart, selecting the reminder checks GitHub again. A successful check clears the reminder when the urgent update no longer applies. In a read-only folder, the reminder lasts for the current session.
+- If both flags appear, urgent takes precedence. Version 2.14.0 only understands the important flag. Keep the markers out of ordinary release notes, including code examples.
 
 The dialog shows the available version and release notes. Choose **Update** to download and verify the EXE. An animated progress bar stays visible while the helper downloads the file and prepares to restart. The download has a 45-second total limit, and the helper waits up to 30 seconds for an active Zoom rename. If either step times out, the app stays open so you can retry the update. After preparation, the helper saves the window size and closes normally. A separate process installs the update and restarts the helper. [GitHub Releases API](https://docs.github.com/en/rest/releases/releases#get-the-latest-release)
 
@@ -8,9 +13,9 @@ About displays the installed version and the latest release notes. Update `Embed
 
 ## Versioning
 
-Use `MAJOR.MINOR.PATCH`. For a release with new features, increment the minor version and reset the patch to zero. For bug fixes alone, increment the patch. From `2.14.0`, the next feature release is `2.15.0` and the next bugfix release is `2.14.1`.
+Use `MAJOR.MINOR.PATCH`. For a release with new features, increment the minor version and reset the patch to zero. For bug fixes alone, increment the patch. From `2.15.0`, the next feature release is `2.16.0` and the next bugfix release is `2.15.1`.
 
-Use the three-part version in `src/Program.cs`, the release title and the Git tag, for example `v2.14.1`. The Win32 manifest requires a fourth component, which stays at zero. The updater treats a trailing Windows zero as the same version.
+Use the three-part version in `src/Program.cs`, the release title and the Git tag, for example `v2.15.1`. The Win32 manifest requires a fourth component, which stays at zero. The updater treats a trailing Windows zero as the same version.
 
 Release 2.14.0 uses the transition tag `v2.14.0.0` so clients through 2.13 can find it. Those clients only recognize four-part tags. Anyone who skips the transition release can download the latest EXE manually and resume automatic updates.
 
