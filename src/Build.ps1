@@ -31,7 +31,7 @@ $resources += '/resource:' + (Join-Path $PSScriptRoot '..\LICENSE') + ',LICENSE'
 $sources = @(
     'Program.cs','Localize.cs','AppMenu.cs','DirectoryWindow.cs','ContactListView.cs'
     'Contacts.cs','ContactStore.cs','ProfileSettings.cs','AtomicFile.cs','DialogHost.cs','Editors.cs'
-    'ZoomProcessFilter.cs','ZoomWindows.cs','ZoomAccessibility.cs','ZoomParticipantScan.cs','ZoomParticipantRows.cs','ZoomPhoneNumber.cs','ZoomParticipantRename.cs'
+    'ZoomProcessFilter.cs','ZoomWindows.cs','ZoomAccessibility.cs','ZoomParticipantScan.cs','ZoomParticipantRows.cs','ZoomListViewport.cs','ZoomPhoneNumber.cs','ZoomParticipantRename.cs'
     'ZoomRenameWindows.cs','ZoomScanPanel.cs','ZoomConflicts.cs','ZoomMatching.cs','ZoomLog.cs','ZoomMonitor.cs'
     'ZoomContactPresence.cs','ScreenPulse.cs','GitHubUpdate.cs','UpdateInstaller.cs','UpdatePrompt.cs','ReleaseInfoDialog.cs'
 ) | ForEach-Object { Join-Path $PSScriptRoot $_ }

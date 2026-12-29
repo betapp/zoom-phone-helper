@@ -29,7 +29,7 @@ $panel += Get-CatalogArguments (Join-Path $PSScriptRoot 'locale')
 $trace = Join-Path $PSScriptRoot 'PanelTrace.cs'
 $capture = Join-Path $PSScriptRoot 'PanelRecorder.cs'
 $panel += $trace
-$panel += 'Simulator.cs', 'NativeWindow.cs', 'Participant.cs', 'ParticipantList.cs', 'ParticipantPanel.cs', 'RenameWindows.cs', 'PanelReplay.cs' |
+$panel += 'Simulator.cs', 'NativeWindow.cs', 'Participant.cs', 'ParticipantList.cs', 'ClippedListHost.cs', 'ParticipantPanel.cs', 'RenameWindows.cs', 'PanelReplay.cs' |
     ForEach-Object { Join-Path $PSScriptRoot $_ }
 & $compiler @flags @panel
 if ($LASTEXITCODE -ne 0) { throw 'Participant simulator compilation failed.' }

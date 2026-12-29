@@ -49,6 +49,18 @@ namespace ZoomHelper.Tests
                 Console.Error.WriteLine("FAIL  " + name + Environment.NewLine + error);
                 failed++;
             }
+            finally
+            {
+                if (Localize.Language != "en") Localize.SetLanguage("en", Application.Current.Resources);
+            }
+        }
+
+        internal static void RunInFolder(string name, Action<TestFolder> test)
+        {
+            Run(name, () =>
+            {
+                using (var folder = new TestFolder()) test(folder);
+            });
         }
 
         internal static void RunWindow(string name, Action<Window> test)
@@ -67,6 +79,11 @@ namespace ZoomHelper.Tests
             window.ShowActivated = false;
             window.ShowInTaskbar = false;
             window.Show();
+        }
+
+        internal static void DrainDispatcher()
+        {
+            Wait(Dispatcher.CurrentDispatcher.InvokeAsync(delegate { }, DispatcherPriority.ApplicationIdle).Task);
         }
 
         internal static void Wait(Task task)
@@ -88,31 +105,40 @@ namespace ZoomHelper.Tests
         }
     }
 
+    // The application handles InvalidOperationException as a transient UI Automation failure.
+    // Test failures must escape that handler, including assertions in injected callbacks.
+    internal sealed class TestFailure : Exception
+    {
+        internal TestFailure(string message) : base(message) { }
+    }
+
     internal static class Assert
     {
         internal static void True(bool condition, string message)
         {
             if (!condition)
-                throw new InvalidOperationException(message);
+                throw new TestFailure(message);
         }
 
         internal static void Equal<T>(T expected, T actual, string message)
         {
             if (!EqualityComparer<T>.Default.Equals(expected, actual))
-                throw new InvalidOperationException(string.Format("{0} Expected {1}; got {2}.", message, expected, actual));
+                throw new TestFailure(string.Format("{0} Expected <{1}>, got <{2}>.", message, expected, actual));
         }
 
         internal static void Sequence<T>(IEnumerable<T> expected, IEnumerable<T> actual, string message)
         {
-            if (!expected.SequenceEqual(actual))
-                throw new InvalidOperationException(message + " Got: " + string.Join(", ", actual));
+            var values = actual.ToArray();
+            if (!expected.SequenceEqual(values))
+                throw new TestFailure(message + " Expected [" + string.Join(", ", expected) +
+                    "], got [" + string.Join(", ", values) + "].");
         }
 
         internal static void Throws<T>(Action action, string message) where T : Exception
         {
             try { action(); }
             catch (T) { return; }
-            throw new InvalidOperationException(message + " Expected " + typeof(T).Name + ".");
+            throw new TestFailure(message + " Expected " + typeof(T).Name + ".");
         }
     }
 

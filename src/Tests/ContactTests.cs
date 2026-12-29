@@ -16,8 +16,8 @@ namespace ZoomHelper.Tests
         private static void PhoneSuffixes()
         {
             Assert.True(PhoneSuffix.IsValid("007") && PhoneSuffix.IsValid("0007"), "Both lengths accept leading zeroes.");
-            string[] invalid = { null, "", "07", "00007", "12X", " 07", "１２３" };
-            Assert.True(invalid.All(value => !PhoneSuffix.IsValid(value)), "Invalid suffixes must be rejected.");
+            foreach (var value in new[] { null, "", "07", "00007", "12X", " 07", "１２３" })
+                Assert.True(!PhoneSuffix.IsValid(value), "Reject suffix <" + (value ?? "null") + ">.");
         }
 
         private static void Search()
@@ -47,7 +47,7 @@ namespace ZoomHelper.Tests
             var third = new Contact("1001", "Lena Müller");
             Assert.Sequence(new[] { adler, first, second, third, zimmer },
                 ContactSearch.OrderByName(new[] { second, zimmer, third, first, adler }),
-                "Surname comes first; suffix breaks duplicate-name ties.");
+                "Sort by surname and use the suffix to break duplicate-name ties.");
         }
     }
 }

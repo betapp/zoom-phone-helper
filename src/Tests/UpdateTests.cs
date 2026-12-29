@@ -7,7 +7,6 @@ using System.Text;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Threading;
 
 namespace ZoomHelper.Tests
 {
@@ -15,6 +14,8 @@ namespace ZoomHelper.Tests
     {
         private const string Project = Program.UpdatePageUrl;
         private const string Tag = "v2.10.10";
+        private static readonly Version PreviousPatch = new Version(2, 10, 9);
+        private static readonly string SampleDigest = new string('a', 64);
 
         internal static void Run()
         {
@@ -33,20 +34,20 @@ namespace ZoomHelper.Tests
             TestRunner.Run("Installing an update waits only a limited time for a Zoom rename", RenameTimeout);
             TestRunner.Run("Update failures distinguish TLS, verification, and local Windows errors", UpdateFailureDetails);
             TestRunner.Run("Updates reject malformed metadata and unexpected download hosts", RejectUnexpectedRelease);
-            TestRunner.Run("A verified update preserves a recoverable executable and its profile", ReplaceAndRestore);
-            TestRunner.Run("A bad digest or locked EXE prevents an update replacement", RejectUnsafeReplacement);
+            TestRunner.RunInFolder("A verified update preserves a recoverable executable and its profile", ReplaceAndRestore);
+            TestRunner.RunInFolder("A bad digest or locked EXE prevents an update replacement", RejectUnsafeReplacement);
         }
 
         private static void LatestRelease()
         {
-            string release = ReleaseDocument(Project, new string('a', 64));
-            var candidate = Read(release, new Version(2, 10, 9)).Update;
+            string release = ReleaseDocument();
+            var candidate = Read(release, PreviousPatch).Update;
             Assert.Equal(new Version(2, 10, 10), candidate.Version, "Compare 10 numerically with 9.");
-            Assert.Equal(new string('a', 64), candidate.Digest, "Read the expected digest.");
+            Assert.Equal(SampleDigest, candidate.Digest, "Read the expected digest.");
             Assert.True(!candidate.IsImportant, "A routine patch appears inline.");
             Assert.True(Read(release, new Version(2, 9, 0)).Update.IsImportant, "A newer minor version is important.");
             const string important = "<!-- zoom-helper:important -->";
-            Assert.True(WithNotes(important, new Version(2, 10, 9)).Update.IsImportant, "The important marker promotes a patch.");
+            Assert.True(WithNotes(important, PreviousPatch).Update.IsImportant, "The important marker promotes a patch.");
             var latest = WithNotes(important, candidate.Version);
             Assert.True(latest.Update == null, "Do not reinstall the same version.");
             Assert.True(latest.Notes.Contains("zoom-helper:important"), "Keep release notes even when the version is current.");
@@ -160,33 +161,31 @@ namespace ZoomHelper.Tests
             Assert.True(installed.Build >= 0 && installed.Revision == -1, "The app displays major.minor.patch.");
             string path = Assembly.GetExecutingAssembly().Location;
             Assert.Equal(installed, GitHubUpdate.FileVersion(path), "A zero Windows revision does not change the release version.");
-            string release = ReleaseDocument(Project, Digest(path));
+            string release = ReleaseDocument(digest: Digest(path));
             string tag = "v" + installed;
             var current = Read(release.Replace(Tag, tag), installed);
             Assert.True(current.Update == null, "A three-part tag cannot reinstall the current file.");
             Assert.True(Read(release.Replace(Tag, tag + ".0"), installed).Update == null,
                 "A zero-padded transition tag cannot reinstall the current file.");
-            var next = Read(release.Replace(Tag, tag), new Version(2, 13, 0)).Update;
-            Assert.True(next.IsImportant, "The new minor release opens the update dialog.");
-            GitHubUpdate.VerifyFile(path, next.Version, next.Digest);
+            var candidate = Read(release.Replace(Tag, tag), new Version(0, 0, 0)).Update;
+            Assert.Equal(installed, candidate.Version, "The release version matches the built executable.");
+            GitHubUpdate.VerifyFile(path, candidate.Version, candidate.Digest);
             var mismatch = new Version(installed.Major, installed.Minor, installed.Build + 1);
-            Assert.Throws<InvalidDataException>(() => GitHubUpdate.VerifyFile(path, mismatch, next.Digest),
+            Assert.Throws<InvalidDataException>(() => GitHubUpdate.VerifyFile(path, mismatch, candidate.Digest),
                 "A valid digest cannot override a mismatched patch version.");
             foreach (string invalid in new[] { "v2.14", "v2.14.0.1", "v2.014.0", "2.14.0", "v2.14.0-beta" })
                 Assert.Throws<InvalidDataException>(() => Read(release.Replace(Tag, invalid), installed),
-                    "Reject malformed version tags.");
+                    "Reject malformed version tag " + invalid);
         }
 
         private static void ReleaseAssetNames()
         {
-            var installed = new Version(2, 10, 9);
-            string digest = new string('a', 64);
-            string release = ReleaseDocument(Project, digest);
+            string release = ReleaseDocument();
             string unexpected = release.Replace("Zoom-Phone-Helper.exe", "Zoom-Helper.exe");
-            Assert.Throws<InvalidDataException>(() => Read(unexpected, installed), "Reject a differently named executable.");
+            Assert.Throws<InvalidDataException>(() => Read(unexpected, PreviousPatch), "Reject a differently named executable.");
 
-            string duplicate = release.Replace("]}", "," + ReleaseAsset(Project, digest) + "]}");
-            Assert.Throws<InvalidDataException>(() => Read(duplicate, installed), "Require a unique official asset.");
+            string duplicate = release.Replace("]}", "," + ReleaseAsset(Project, SampleDigest) + "]}");
+            Assert.Throws<InvalidDataException>(() => Read(duplicate, PreviousPatch), "Require a unique official asset.");
         }
 
         private static void UpdateDialogEntryPoints(Window window)
@@ -194,29 +193,22 @@ namespace ZoomHelper.Tests
             var dialogs = new DialogHost(window);
             var notice = (Button)window.FindName("PatchUpdateNotice");
             var dialogContent = (ContentControl)window.FindName("DialogContent");
-            string release = ReleaseDocument(Project, new string('a', 64));
+            string release = ReleaseDocument();
             release = release.Replace("{\"tag_name\"", "{\"body\":\"### Changes\\n\\n- **Fixed** a bug.\",\"tag_name\"");
-            var candidate = Read(release, new Version(2, 10, 9));
+            var candidate = Read(release, PreviousPatch);
             var prompt = new UpdatePrompt(window, dialogs, () => false, () => { },
-                () => { throw new InvalidOperationException("Startup must not install an update."); }, () => candidate);
+                () => { throw new TestFailure("Startup must not install an update."); }, () => candidate);
 
             TestRunner.Wait(prompt.Check(false));
             Assert.Equal(Visibility.Visible, notice.Visibility, "A patch shows the inline action.");
             Assert.True(!dialogs.IsOpen, "A normal patch does not open a dialog.");
 
             notice.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            var patchDialog = (FrameworkElement)dialogContent.Content;
-            Assert.True(patchDialog != null, "The patch notice opens a confirmation dialog.");
-            Assert.Equal(Localize.Get("UpdateAvailableTitle"), ((TextBlock)patchDialog.FindName("ReleaseTitle")).Text,
-                "The patch dialog names the available update.");
-            Assert.Equal("Update", ((Button)patchDialog.FindName("AcceptRelease")).Content,
-                "The primary action is labeled Update.");
-            Assert.Equal(2, ((FlowDocumentScrollViewer)patchDialog.FindName("NotesBody")).Document.Blocks.Count,
-                "The dialog shows the patch notes before the download.");
+            CheckReleaseDialog(dialogContent, "UpdateAvailableTitle");
             dialogs.Close();
 
             TestRunner.Wait(prompt.Check(true));
-            Assert.True(dialogs.IsOpen, "Manually checking opens the patch dialog immediately.");
+            CheckReleaseDialog(dialogContent, "UpdateAvailableTitle");
             dialogs.Close();
 
             candidate = Read(release, candidate.Version);
@@ -239,13 +231,8 @@ namespace ZoomHelper.Tests
             TestRunner.Wait(prompt.Check(false));
             Assert.Equal(activeDialog, dialogContent.Content, "An active dialog stays in place.");
             dialogs.Close();
-            TestRunner.Wait(window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle).Task);
-            var updateDialog = (FrameworkElement)dialogContent.Content;
-            Assert.True(updateDialog != null, "The important update opens after the active dialog closes.");
-            Assert.Equal(Localize.Get("ImportantUpdateTitle"), ((TextBlock)updateDialog.FindName("ReleaseTitle")).Text,
-                "Important updates have a dedicated dialog.");
-            Assert.Equal(2, ((FlowDocumentScrollViewer)updateDialog.FindName("NotesBody")).Document.Blocks.Count,
-                "The update dialogue formats the heading and list from GitHub.");
+            TestRunner.DrainDispatcher();
+            CheckReleaseDialog(dialogContent, "ImportantUpdateTitle");
             Assert.Equal(Visibility.Collapsed, notice.Visibility, "The important update uses the dialog.");
 
             dialogs.Close();
@@ -255,6 +242,18 @@ namespace ZoomHelper.Tests
             Assert.True(!ReferenceEquals(picker, dialogContent.Content), "The startup picker can show an important update.");
             dialogs.Close();
             Assert.Equal(picker, dialogContent.Content, "Dismissing the update restores the startup picker.");
+        }
+
+        private static void CheckReleaseDialog(ContentControl host, string title)
+        {
+            var dialog = (FrameworkElement)host.Content;
+            Assert.True(dialog != null, "Expected the release dialog " + title);
+            Assert.Equal(Localize.Get(title), ((TextBlock)dialog.FindName("ReleaseTitle")).Text, "Release dialog title.");
+            Assert.Equal("Update", ((Button)dialog.FindName("AcceptRelease")).Content, "Label the primary action.");
+            var notes = ((FlowDocumentScrollViewer)dialog.FindName("NotesBody")).Document;
+            var text = new System.Windows.Documents.TextRange(notes.ContentStart, notes.ContentEnd).Text;
+            Assert.True(notes.Blocks.Count == 2 && text.Contains("Changes") && text.Contains("Fixed a bug."),
+                "Show the release heading and its list item before downloading.");
         }
 
         private static void DownloadProgress(Window window)
@@ -295,6 +294,7 @@ namespace ZoomHelper.Tests
             showStatus(restarting);
             Assert.Equal(restarting, statusText.Text, "The progress status changes when preparing to restart.");
             installation.SetResult(true);
+            TestRunner.DrainDispatcher();
         }
 
         private static void RenameTimeout()
@@ -309,72 +309,65 @@ namespace ZoomHelper.Tests
 
         private static void UpdateFailureDetails()
         {
-            Assert.Equal(Localize.Get("UpdateTlsFailure"),
-                UpdatePrompt.DescribeFailure(new WebException("TLS", WebExceptionStatus.SecureChannelFailure)),
-                "Explain a TLS failure instead of reporting a bad download.");
-            Assert.Equal(Localize.Get("UpdateVerificationFailure"),
-                UpdatePrompt.DescribeFailure(new InvalidDataException()),
-                "Report the failed verification.");
-            Assert.Equal(Localize.Get("UpdateNetworkTimeout"),
-                UpdatePrompt.DescribeFailure(new WebException("Timeout", WebExceptionStatus.Timeout)),
-                "A stalled connection is reported as a download timeout.");
-            Assert.Equal(Localize.Get("UpdateRenameTimeout"),
-                UpdatePrompt.DescribeFailure(new TimeoutException()), "Explain that Zoom is still renaming.");
-            Assert.Equal(Localize.Get("FileAccessDenied"),
-                UpdatePrompt.DescribeFailure(new UnauthorizedAccessException()),
-                "Explain a local permission error.");
+            Action<Exception, string> check = (error, key) =>
+                Assert.Equal(Localize.Get(key), UpdatePrompt.DescribeFailure(error), "Update error " + key);
+            check(new WebException("TLS", WebExceptionStatus.SecureChannelFailure), "UpdateTlsFailure");
+            check(new WebException("Timeout", WebExceptionStatus.Timeout), "UpdateNetworkTimeout");
+            check(new InvalidDataException(), "UpdateVerificationFailure");
+            check(new TimeoutException(), "UpdateRenameTimeout");
+            check(new UnauthorizedAccessException(), "FileAccessDenied");
         }
 
         private static void RejectUnexpectedRelease()
         {
-            var installed = new Version(2, 10, 9);
-            string release = ReleaseDocument(Project, new string('a', 64));
-            Assert.Throws<InvalidDataException>(() => Read(release.Replace("sha256:", ""), installed), "Require a SHA-256 digest.");
-            Assert.Throws<InvalidDataException>(() => Read(ReleaseDocument("https://example.org", new string('a', 64)), installed),
+            string release = ReleaseDocument();
+            Assert.Throws<InvalidDataException>(() => Read(release.Replace("sha256:", ""), PreviousPatch), "Require a SHA-256 digest.");
+            Assert.Throws<InvalidDataException>(() => Read(ReleaseDocument("https://example.org"), PreviousPatch),
                 "Require a download belonging to the configured project.");
-            Assert.Throws<InvalidDataException>(() => Read(release.Replace("false", "true"), installed), "Reject a prerelease.");
+            foreach (string flag in new[] { "draft", "prerelease" })
+            {
+                string key = "\"" + flag + "\":";
+                Assert.Throws<InvalidDataException>(() => Read(release.Replace(key + "false", key + "true"), PreviousPatch),
+                    "Reject " + flag + " independently.");
+            }
+            Assert.True(GitHubUpdate.IsDownloadHost(new Uri("https://release-assets.githubusercontent.com/asset")), "Allow the release asset host.");
             Assert.True(!GitHubUpdate.IsDownloadHost(new Uri("http://release-assets.githubusercontent.com/asset")), "Do not allow HTTP.");
             Assert.True(!GitHubUpdate.IsDownloadHost(new Uri("https://github.com.example.org/asset")), "Do not allow lookalike hosts.");
         }
 
-        private static void ReplaceAndRestore()
+        private static void ReplaceAndRestore(TestFolder folder)
         {
-            using (var folder = new TestFolder())
-            {
-                string executable = folder.File("Zoom-Phone-Helper.exe");
-                string profile = folder.File("profile - sample.json");
-                const string oldExe = "old executable fixture";
-                const string profileData = "{ \"contacts\": [] }";
-                File.WriteAllText(executable, oldExe);
-                File.WriteAllText(profile, profileData);
-                string candidate = CandidateFixture(folder);
-                string digest = Digest(candidate);
-                var installer = new UpdateInstaller(executable);
+            string executable = folder.File("Zoom-Phone-Helper.exe");
+            string profile = folder.File("profile - sample.json");
+            const string oldExe = "old executable fixture";
+            const string profileData = "{ \"contacts\": [] }";
+            File.WriteAllText(executable, oldExe);
+            File.WriteAllText(profile, profileData);
+            string candidate = CandidateFixture(folder);
+            string digest = Digest(candidate);
+            var installer = new UpdateInstaller(executable);
 
-                installer.Replace(GitHubUpdate.FileVersion(candidate), digest);
-                Assert.Equal(digest, Digest(executable), "Install only the verified executable.");
-                Assert.Equal(profileData, File.ReadAllText(profile), "Keep profile data beside the executable.");
+            installer.Replace(GitHubUpdate.FileVersion(candidate), digest);
+            Assert.Equal(digest, Digest(executable), "Install only the verified executable.");
+            Assert.Equal(profileData, File.ReadAllText(profile), "Keep profile data beside the executable.");
 
-                installer.Restore();
-                Assert.Equal(oldExe, File.ReadAllText(executable), "Restore the prior executable.");
-                Assert.Equal(profileData, File.ReadAllText(profile), "Keep profile data when restoring the executable.");
-            }
+            installer.Restore();
+            Assert.Equal(oldExe, File.ReadAllText(executable), "Restore the prior executable.");
+            Assert.Equal(profileData, File.ReadAllText(profile), "Keep profile data when restoring the executable.");
         }
 
-        private static void RejectUnsafeReplacement()
+        private static void RejectUnsafeReplacement(TestFolder folder)
         {
-            using (var folder = new TestFolder())
-            {
-                string executable = folder.File("Zoom-Phone-Helper.exe");
-                File.WriteAllText(executable, "unchanged");
-                string candidate = CandidateFixture(folder);
-                var installer = new UpdateInstaller(executable);
-                var version = GitHubUpdate.FileVersion(candidate);
-                Assert.Throws<InvalidDataException>(() => installer.Replace(version, new string('0', 64)), "Reject corrupt data.");
-                using (File.Open(executable, FileMode.Open, FileAccess.Read, FileShare.Read))
-                    Assert.Throws<IOException>(() => installer.Replace(version, Digest(candidate)), "Respect an open file lock.");
-                Assert.Equal("unchanged", File.ReadAllText(executable), "Leave the original executable in place.");
-            }
+            string executable = folder.File("Zoom-Phone-Helper.exe");
+            File.WriteAllText(executable, "unchanged");
+            string candidate = CandidateFixture(folder);
+            var installer = new UpdateInstaller(executable);
+            var version = GitHubUpdate.FileVersion(candidate);
+            Assert.Throws<InvalidDataException>(() => installer.Replace(version, new string('0', 64)), "Reject corrupt data.");
+            Assert.Equal("unchanged", File.ReadAllText(executable), "A bad digest leaves the original intact.");
+            using (File.Open(executable, FileMode.Open, FileAccess.Read, FileShare.Read))
+                Assert.Throws<IOException>(() => installer.Replace(version, Digest(candidate)), "Respect an open file lock.");
+            Assert.Equal("unchanged", File.ReadAllText(executable), "Leave the original executable in place.");
         }
 
         private static string CandidateFixture(TestFolder folder)
@@ -391,9 +384,9 @@ namespace ZoomHelper.Tests
                 return GitHubUpdate.ReadRelease(stream, new Uri(Project), installed);
         }
 
-        private static string ReleaseDocument(string downloadProject, string digest)
+        private static string ReleaseDocument(string downloadProject = Project, string digest = null)
         {
-            string assets = ReleaseAsset(downloadProject, digest);
+            string assets = ReleaseAsset(downloadProject, digest ?? SampleDigest);
             return "{\"tag_name\":\"" + Tag + "\",\"draft\":false,\"prerelease\":false,\"assets\":[" + assets + "]}";
         }
 

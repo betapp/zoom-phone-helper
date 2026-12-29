@@ -29,7 +29,7 @@ namespace ParticipantSimulator
         internal static string Options(string[] args)
         {
             string path = InputFile(args);
-            return path == null ? string.Join(" ", args.Where(a => a == "--english" || a == "--item-container"))
+            return path == null ? string.Join(" ", args.Where(a => a == "--english" || a == "--item-container" || a == "--clipped"))
                 : "--replay \"" + path + "\"";
         }
 

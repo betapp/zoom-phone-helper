@@ -15,7 +15,7 @@ namespace ParticipantSimulator
         internal const int SurroundHeight = 48 + 16 + 52;
         private readonly Pane body = new Pane();
         private readonly Pane host = new Pane();
-        private ParticipantList currentList;
+        private FrameworkElement currentList;
         private readonly ParticipantList.PanelText heading = new ParticipantList.PanelText
         {
             FontSize = 16, FontWeight = FontWeights.SemiBold, Height = 24, Margin = new Thickness(13, 0, 75, 0)
@@ -84,8 +84,8 @@ namespace ParticipantSimulator
         internal void SetList(ParticipantList list)
         {
             if (currentList != null) host.Children.Remove(currentList);
-            host.Children.Insert(0, list);
-            currentList = list;
+            currentList = list.Clipped ? (FrameworkElement)new ClippedListHost(list) : list;
+            host.Children.Insert(0, currentList);
             body.Visibility = Visibility.Visible;
             Visibility = Visibility.Visible;
         }

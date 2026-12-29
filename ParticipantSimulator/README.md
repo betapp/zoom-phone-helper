@@ -2,6 +2,31 @@
 
 Der Simulator bildet die Windows-Schnittstellen der Zoom-Teilnehmerliste mit Testdaten nach. Er benötigt einen interaktiven Windows-Desktop mit .NET Framework 4.8. Für den direkten Vergleich mit einem Meeting gibt es einen rein lesenden Recorder und eine isolierte Wiedergabe.
 
+## Kurze Teilnehmerliste mit Warteraum in Zoom 7.3
+
+Der Modus `--clipped` bildet die Messung mit fünf Personen nach. Vier sind im Meeting, eine wartet. So startest du den isolierten Test-Helper und seine eigene Liste aus dem Projektordner.
+
+~~~powershell
+.\ParticipantSimulator\Build.ps1 -Test
+.\build\ParticipantSimulator\SimulatorHelper.exe --clipped
+~~~
+
+Öffne **Simulation** und wähle **Zoom prüfen**. Zu den vier Beigetretenen gehören der Host und die drei Anrufer `1001`, `1002` und `9025`. Der letzte ist im mitgelieferten Profil **Testkontakt**. Die Person mit der Endung `1003` erscheint erst nach **Einlassen** in der Zuordnung. **Zurücksetzen** stellt den Warteraum wieder her.
+
+Der Listenbereich misst bei 100 % Skalierung 372 × 194 Pixel. Die beiden Gruppenüberschriften **Warteraum (1)** und **Beigetreten (4)** sind jeweils 40 Pixel hoch, die Personenzeilen 46 Pixel. Windows meldet beide Überschriften als Listeneinträge. Insgesamt gibt es sieben Zeilen.
+
+| Schritte nach unten | Direkt über UI Automation lesbare Zeilen | Beobachtung |
+| --- | --- | --- |
+| 0 | 5 | Die erste beigetretene Telefonzeile ist unten angeschnitten. |
+| 1 | 6 | Die Liste verschiebt sich um 35 Pixel. |
+| 2 | 0 | Die erste Überschrift ist aus dem Bild. Auch eine Suche in allen Unterelementen bleibt leer. |
+| 3 | 0 | Über die zuvor gelesene sechste Zeile lässt sich die siebte erreichen. |
+| 4 | 0 | Die letzte Zeile ist vollständig sichtbar. |
+
+Der Helper prüft die Zahl der Beigetretenen und folgt beim Scrollen der jeweils letzten bekannten Zeile. Nach dem Lesen stellt er die Liste wieder nach oben. **Doppelte Endziffern** verhindert die automatische Zuordnung des betroffenen Kontakts. **Falsche Anzahl** blockiert alle Umbenennungen. Nach **Einlassen** sind fünf beigetretene Personen direkt lesbar. Für das Menü der letzten Person muss die Liste trotzdem noch ein Stück scrollen.
+
+Mit `.\build\ParticipantSimulator\SimulatorTests.exe --clipped` wiederholst du nur diese Prüfungen. `.\build\ParticipantSimulator\ParticipantSimulator.exe --isolated --clipped` öffnet nur das Testfenster. `--english` schaltet die Beschriftung auf Englisch um. Die kurze Liste verwendet ausschließlich `Selection`. Die Variante `--item-container` ist ein eigener Testfall.
+
 ## Ein echtes Meeting mit dem Simulator vergleichen
 
 Im Projektordner einmal bauen. Der zweite Befehl überprüft die anonymisierte Messung der Host-Zeile aus Zoom Workplace 7.3.0.55624.
@@ -89,7 +114,7 @@ Der Test-Helper startet sein eigenes Teilnehmerfenster. Profil **Simulation** ö
 | **Zur letzten Zeile** | Die letzte Zeile wird sichtbar. 2.12 übersieht den spät beigetretenen Anrufer weiterhin. |
 | **Doppelte Endziffern** | Ein weiterer Anrufer mit denselben vier Endziffern verhindert die automatische Zuordnung. |
 | **Drei Endziffern** | Die verdeckte Nummer endet auf `007`. Das Testprofil enthält dazu Mia Sommer mit `0007`. Im Dialog steht die vollständige Testnummer. |
-| **Warteraum**, dann **Einlassen** | Zusätzliche Gruppenzeilen verhindern eine verlässliche Zählung. Nach dem Einlassen darf der Helper wieder zuordnen. |
+| **Warteraum**, dann **Einlassen** | Der Helper zählt nur Beigetretene. Der wartende Anrufer erscheint erst nach dem Einlassen. |
 | **Falsche Anzahl** | Der Zähler meldet einen Teilnehmer zu viel. Der Helper blockiert Umbenennungen. |
 | **Falsche Nummer im Dialog** | Der Dialog enthält eine abweichende Vorwahl bei gleichen Endziffern. Der Helper muss die Änderung vor der Eingabe abbrechen. |
 | **Tastatur erforderlich** | Wie im beobachteten Zoom-Menü schließt ein UIA-Aufruf von `Invoke` das Menü ohne Dialog. Ein Klick öffnet den Dialog. Der Wert des Eingabefelds steht im zugänglichen Namen und `SetValue` bleibt wirkungslos. Ohne Haken funktionieren `Invoke` und `SetValue` direkt. |
@@ -127,6 +152,6 @@ Beim lokalen Vergleich mit Zoom Workplace 7.3.0.55624 unter Windows zeigte das M
 
 Die Fensterklassen **WCN_ModelessWnd** und **zChangeNameWndClass** für Menü und Umbenennungsdialog stammen aus den früheren Messungen. Der Recorder erfasst die Zustände der Liste. Menü, Dialog, Audio und Video sind lokale Simulationen. Es gibt keine Netzverbindung zu einem Meeting. Ein erfolgreicher Vergleich bestätigt die geprüften Eigenschaften der Aufnahme. Er belegt keine vollständige Übereinstimmung aller Zoom-Funktionen.
 
-Der Simulator bildet die für den Helper relevanten Merkmale mit Win32 und WPF nach. Die Zusatzzeilen beim Beitritt sind als Warteraum modelliert. Das Verhalten bei 100 Teilnehmern und der optionale `ItemContainer` sind synthetische Testfälle. Interne Zoom-Abläufe, Netzwerklatenz, Berechtigungen und die genaue Darstellung anderer Clientversionen werden nicht simuliert. Laufzeiten im Simulator sagen wenig über die Dauer in einem echten Meeting aus.
+Der Simulator bildet die für den Helper relevanten Merkmale mit Win32 und WPF nach. Der Modus `--clipped` bildet den beobachteten Warteraum und die eingeschränkte Zeilenabfrage mit synthetischen Rufnummern nach. Das Verhalten bei 100 Teilnehmern und der optionale `ItemContainer` sind synthetische Testfälle. Interne Zoom-Abläufe, Netzwerklatenz, Berechtigungen und die genaue Darstellung anderer Clientversionen werden nicht simuliert. Laufzeiten im Simulator sagen wenig über die Dauer in einem echten Meeting aus.
 
 Der Test-Helper kompiliert dieselben Scan-, Zuordnungs- und Umbenennungsdateien aus `src`. Beim Build ersetzt er ausschließlich für die Prozessauswahl `ZoomProcessFilter.cs` durch einen Filter auf seinen eigenen Kindprozess. Er nutzt ein eigenes Startprogramm ohne Updateprüfung und speichert Testprofile unter `build\ParticipantSimulator\Simulation`. Das Schließen des Test-Helpers beendet seinen Simulator. Der reguläre Build enthält weder den Simulator noch dessen Prozessfilter.

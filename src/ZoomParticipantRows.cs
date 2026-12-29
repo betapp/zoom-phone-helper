@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
+using System.Text.RegularExpressions;
 using System.Windows.Automation;
 
 namespace ZoomHelper
@@ -13,6 +14,21 @@ namespace ZoomHelper
         private static readonly Condition RowCondition = new OrCondition(RowTypes.Select(type =>
             new PropertyCondition(AutomationElement.ControlTypeProperty, type)).ToArray());
 
+        // Zoom 7.3 exposes section headings and waiting callers as ordinary ListItems.
+        private static readonly Regex Section = new Regex(
+            @"^(?:(?<waiting>Warteraum|Waiting room)|Beigetreten|Joined|Im Meeting|In (?:the )?meeting)" +
+            @"(?:\s*\((?<count>\d+)\))?(?:\s*,\s*(?<state>Erweitert|Reduziert|Eingeklappt|Expanded|Collapsed)\b.*)?$",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+        private static readonly Regex Admission = new Regex(@",\s*(?:Zulassen|Admit)(?:,|$)",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+        private bool waiting, joined;
+        private int? waitingCount, joinedCount;
+        private int waitingRows;
+        internal ZoomListViewport Viewport { get; set; }
+        internal Row Last { get; private set; }
+        internal Row First { get; private set; }
         private readonly HashSet<string> identities = new HashSet<string>(StringComparer.Ordinal);
         internal readonly List<Row> Items = new List<Row>();
         internal bool Complete { get; private set; }
@@ -37,7 +53,7 @@ namespace ZoomHelper
             Complete = true;
         }
 
-        internal static ZoomParticipantRows Read(AutomationElement list, int? expected)
+        internal static ZoomParticipantRows Read(AutomationElement list, int? expected, IntPtr meeting = default(IntPtr))
         {
             var result = new ZoomParticipantRows();
             try
@@ -50,7 +66,11 @@ namespace ZoomHelper
                     result.ReadItems(container);
                 }
                 else
+                {
                     result.ReadChildren(list, expected);
+                    if (meeting != IntPtr.Zero && expected.HasValue && result.Complete)
+                        result = ZoomListViewport.CompleteList(list, meeting, expected.Value, result);
+                }
 
                 // A missing scroll pattern does not prove that the entire list is exposed.
                 bool mayBePartial = !expected.HasValue && !result.UsesItemContainer &&
@@ -84,14 +104,22 @@ namespace ZoomHelper
         }
 
         // Zoom's native list can expose all rows through UI Automation without ItemContainer.
-        private void ReadChildren(AutomationElement list, int? expected)
+        internal static CacheRequest RowRequest()
         {
-            // Fetch the list and its direct children in one request. Some providers nest rows in groups.
-            var request = new CacheRequest { TreeScope = TreeScope.Element | TreeScope.Children, TreeFilter = Automation.RawViewCondition };
+            var request = new CacheRequest { TreeScope = TreeScope.Element, TreeFilter = Automation.RawViewCondition };
             request.Add(AutomationElement.NameProperty);
             request.Add(AutomationElement.RuntimeIdProperty);
             request.Add(AutomationElement.ControlTypeProperty);
             request.Add(AutomationElement.IsOffscreenProperty);
+            request.Add(AutomationElement.BoundingRectangleProperty);
+            return request;
+        }
+
+        internal void ReadChildren(AutomationElement list, int? expected)
+        {
+            // Fetch the list and its direct children in one request. Some providers nest rows in groups.
+            var request = RowRequest();
+            request.TreeScope |= TreeScope.Children;
             var children = list.GetUpdatedCache(request).CachedChildren;
             var rows = children == null ? new List<AutomationElement>() :
                 children.Cast<AutomationElement>().Where(row => RowTypes.Contains(row.Cached.ControlType)).ToList();
@@ -180,21 +208,59 @@ namespace ZoomHelper
 
         internal bool Add(AutomationElement element, string identity, string label)
         {
-            if (string.IsNullOrEmpty(identity) || !identities.Add(identity))
+            if (string.IsNullOrEmpty(identity) || !identities.Add(identity) || string.IsNullOrWhiteSpace(label))
+                return Invalidate();
+
+            Last = new Row(element, identity, label.Trim());
+            if (First == null) First = Last;
+            Match section = Section.Match(Last.Label);
+            if (section.Success)
             {
-                Complete = false;
-                return false;
+                int count;
+                bool counted = int.TryParse(section.Groups["count"].Value, out count);
+                string state = section.Groups["state"].Value;
+                if (joined || waiting && section.Groups["waiting"].Success || Items.Count != 0 ||
+                    section.Groups["count"].Success && !counted ||
+                    state.Length != 0 && !state.Equals("Erweitert", StringComparison.OrdinalIgnoreCase) &&
+                    !state.Equals("Expanded", StringComparison.OrdinalIgnoreCase))
+                    return Invalidate();
+                if (section.Groups["waiting"].Success)
+                {
+                    waiting = true;
+                    if (counted) waitingCount = count;
+                }
+                else
+                {
+                    waiting = false;
+                    joined = true;
+                    if (counted) joinedCount = count;
+                }
             }
-            if (string.IsNullOrWhiteSpace(label))
-                Complete = false;
+            else if (waiting)
+                waitingRows++;
+            else if (Admission.IsMatch(Last.Label))
+                return Invalidate();
             else
-                Items.Add(new Row(element, identity, label.Trim()));
+                Items.Add(Last);
             return true;
+        }
+
+        internal bool Invalidate()
+        {
+            Complete = false;
+            return false;
+        }
+
+        internal bool NeedsRows(int expected)
+        {
+            return Complete && Items.Count < expected && (!joinedCount.HasValue || joinedCount == expected);
         }
 
         internal void CheckCount(int? expected, bool mayBePartial)
         {
-            if (expected.HasValue ? Items.Count != expected.Value : mayBePartial)
+            if (waiting || joined && !expected.HasValue || joinedCount.HasValue && joinedCount != expected ||
+                waitingCount.HasValue && waitingCount != waitingRows ||
+                (expected.HasValue ? Items.Count != expected.Value : mayBePartial))
                 Complete = false;
         }
     }

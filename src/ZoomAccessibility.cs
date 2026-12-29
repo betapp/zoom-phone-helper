@@ -106,7 +106,7 @@ namespace ZoomHelper
         internal static bool IsUnavailable(Exception error)
         {
             return error is ElementNotAvailableException || error is ElementNotEnabledException ||
-                error is InvalidOperationException || error is COMException || error is UnauthorizedAccessException ||
+                error is InvalidOperationException || error is COMException || error is TimeoutException || error is UnauthorizedAccessException ||
                 error is ArgumentException;
         }
     }

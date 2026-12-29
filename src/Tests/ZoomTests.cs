@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
+using System.Windows.Interop;
 
 namespace ZoomHelper.Tests
 {
@@ -12,6 +13,7 @@ namespace ZoomHelper.Tests
             TestRunner.Run("Zoom phone labels normalize numbers and masks", PhoneLabels);
             TestRunner.Run("Rename field rejects a different number with the same suffix", RenameField);
             TestRunner.Run("Unique, duplicate, partial and missing Zoom matches stay distinct", Matching);
+            TestRunner.RunWindow("Manual assignment requires a complete list and a distinct visible number", ManualAssignment);
             TestRunner.Run("Four visible digits disambiguate callers with the same last three", MixedSuffixes);
             TestRunner.Run("A saved three-digit suffix requires a unique contact and caller", ThreeDigitContact);
             TestRunner.Run("A shorter caller can invalidate a previously unique rename target", RecheckMixedSuffixes);
@@ -30,9 +32,9 @@ namespace ZoomHelper.Tests
             Assert.Equal("0007", ZoomPhoneNumber.Read("Phone user *0007").Suffix, "Prefer four readable trailing digits.");
             Assert.Equal("123", ZoomPhoneNumber.Read("Phone user 123").Suffix, "An explicit phone label can contain only the suffix.");
             Assert.Equal("123", ZoomPhoneNumber.Read("123, dial-in").Suffix, "Dial-in metadata also identifies a short suffix.");
-            Assert.Equal<ZoomPhoneNumber>(null, ZoomPhoneNumber.Read("123, muted"), "An unlabelled short display name is not a phone number.");
-            Assert.Equal<ZoomPhoneNumber>(null, ZoomPhoneNumber.Read("Phone user 4937**"), "The last three digits must be readable.");
-            Assert.Equal<ZoomPhoneNumber>(null, ZoomPhoneNumber.Read("Ada Zimmer"), "Normal display names are ignored.");
+            Assert.True(ZoomPhoneNumber.Read("123, muted") == null, "An unlabelled short display name is not a phone number.");
+            Assert.True(ZoomPhoneNumber.Read("Phone user 4937**") == null, "The last three digits must be readable.");
+            Assert.True(ZoomPhoneNumber.Read("Ada Zimmer") == null, "Normal display names are ignored.");
         }
 
         private static void RenameField()
@@ -66,7 +68,7 @@ namespace ZoomHelper.Tests
             var scan = Scan(true, "49***007", "49***123", "49***456", "33***456", "49***999");
             var matches = ZoomContactMatch.Build(scan, contacts).ToDictionary(match => match.Suffix);
             Assert.Equal(unique, matches["007"].Contact, "A unique caller can match a unique contact.");
-            Assert.True(matches["007"].Target != null, "A unique match has a rename target.");
+            Assert.Equal(scan.Participants[0], matches["007"].Target, "Only the matching caller is the rename target.");
             Assert.Equal("MultipleContactMatches", matches["123"].ConflictKey, "Duplicate contacts produce a conflict.");
             Assert.Equal("MultiplePhoneMatches", matches["456"].ConflictKey, "Duplicate callers produce a conflict.");
             Assert.Equal(Localize.Get("NoContactMatch"), matches["999"].Description, "The manual scan explains a missing contact.");
@@ -77,18 +79,30 @@ namespace ZoomHelper.Tests
             var unknown = ZoomContactMatch.Build(Scan(true, "49***999", "33***999"), contacts);
             Assert.Equal(0, ZoomConflictRow.Build(unknown, true, _ => false).Count,
                 "Two unknown callers do not compete for a contact.");
+        }
 
-            var partial = Scan(false, "49***007");
-            var partialMatches = ZoomContactMatch.Build(partial, contacts);
-            var partialRow = ZoomConflictRow.Build(partialMatches, false, _ => false).Single();
-            Assert.Equal("PartialParticipantList", partialMatches[0].ConflictKey, "Partial lists veto a unique match.");
-            Assert.True(!partialRow.CanAssign, "Partial lists veto manual resolution too.");
+        private static void ManualAssignment(Window window)
+        {
+            var owner = new WindowInteropHelper(window).EnsureHandle();
+            var contacts = new[] { new Contact("1007", "Ada"), new Contact("2007", "Lin") };
+            var scan = new ZoomParticipantScan();
+            // The same owned row must be assignable until a specific safety check blocks it.
+            var caller = new ZoomParticipant(null, owner, ZoomPhoneNumber.Read("49***007"));
+            scan.Participants.Add(caller);
+            var matches = ZoomContactMatch.Build(scan, contacts);
+            Assert.True(ZoomConflictRow.Build(matches, true, _ => false).Single().CanAssign,
+                "A single owned caller can be resolved manually even with two matching contacts.");
+            Assert.True(!ZoomConflictRow.Build(matches, false, _ => false).Single().CanAssign,
+                "An incomplete list blocks the same assignment.");
 
-            var sameNumber = Scan(true, "49***007", "49***007");
-            var duplicates = ZoomConflictRow.Build(ZoomContactMatch.Build(sameNumber, contacts), true, _ => false);
-            Assert.Equal(1, duplicates.Count, "Identical displayed numbers are grouped in the conflict view.");
-            Assert.Equal(Localize.Get("DuplicateVisibleNumber"), duplicates[0].Description, "Explain the unresolved conflict.");
-            Assert.True(!duplicates[0].CanAssign, "Ambiguous displayed numbers cannot be assigned.");
+            var partial = ZoomContactMatch.Build(Scan(false, caller.Phone), contacts.Take(1)).Single();
+            Assert.Equal("PartialParticipantList", partial.ConflictKey, "Partial lists veto a unique match.");
+            Assert.True(partial.Target == null, "A partial scan never supplies an automatic target.");
+
+            scan.Participants.Add(new ZoomParticipant(null, owner, caller.Number));
+            var duplicate = ZoomConflictRow.Build(ZoomContactMatch.Build(scan, contacts), true, _ => false).Single();
+            Assert.Equal(Localize.Get("DuplicateVisibleNumber"), duplicate.Description, "Group identical numbers into one conflict.");
+            Assert.True(!duplicate.CanAssign, "Two identical displayed numbers cannot be resolved manually.");
         }
 
         private static void MixedSuffixes()
@@ -108,18 +122,19 @@ namespace ZoomHelper.Tests
             var ambiguous = ZoomContactMatch.Build(masked, contacts).Single();
             Assert.Equal("MultipleContactMatches", ambiguous.ConflictKey, "Three visible digits can match multiple contacts.");
             Assert.True(ambiguous.Target == null, "Automatic renaming stops for an ambiguous masked number.");
-            var partial = Scan(true, "Phone user 009");
-            Assert.Equal(mia, ZoomContactMatch.Build(partial, contacts).Single().Contact, "A unique short-label match is supported.");
+            var shortLabel = Scan(true, "Phone user 009");
+            var shortMatches = ZoomContactMatch.Build(shortLabel, contacts);
+            Assert.Equal(mia, shortMatches.Single().Contact, "A unique short-label match is supported.");
 
             var noMatch = Scan(true, "+49 111 9007");
             Assert.Equal(Localize.Get("NoContactMatch"), ZoomContactMatch.Build(noMatch, contacts).Single().Description,
                 "Two known four-digit suffixes must match on all four digits.");
 
             var overlap = ZoomContactMatch.Build(Scan(true, "+49 111 1007", "49***007"), contacts);
-            Assert.True(overlap.All(match => match.Target == null && match.ConflictKey == "MultiplePhoneMatches"),
+            Assert.True(overlap.Count == 2 && overlap.All(match => match.Target == null && match.ConflictKey == "MultiplePhoneMatches"),
                 "A short caller competes with the full caller for the same contact.");
             var state = new ZoomContactPresence();
-            state.ApplyManualScan(contacts, ZoomContactMatch.Build(partial, contacts));
+            state.ApplyManualScan(contacts, shortMatches);
             Assert.Equal(ContactPresence.Pending, state.GetPresence(mia), "Presence uses the actual match even when suffix lengths differ.");
         }
 

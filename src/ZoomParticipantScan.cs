@@ -249,8 +249,10 @@ namespace ZoomHelper
 
             int? listCount = ParticipantCount(ZoomAccessibility.Name(list));
             int? headingCount = heading == null ? null : ParticipantCount(ZoomAccessibility.Name(heading));
-            var rows = ZoomParticipantRows.Read(list, listCount ?? headingCount);
-            if (!rows.Complete || (listCount.HasValue && headingCount.HasValue && listCount != headingCount) ||
+            bool conflict = listCount.HasValue && headingCount.HasValue && listCount != headingCount;
+            var rows = ZoomParticipantRows.Read(list, listCount ?? headingCount,
+                AllowsRename && !conflict && IsPanel(list) ? meeting : IntPtr.Zero);
+            if (!rows.Complete || conflict ||
                 !CountUnchanged(list, listCount) || !CountUnchanged(heading, headingCount))
                 AllowsRename = false;
 
@@ -272,7 +274,8 @@ namespace ZoomHelper
                 if (phone != null)
                     Participants.Add(new ZoomParticipant(row.Element, meeting, phone, row.Identity)
                     {
-                        IsOffscreen = rows.IsOffscreen(row)
+                        Viewport = rows.Viewport,
+                        IsOffscreen = rows.IsOffscreen(row) || rows.Viewport != null && rows.Viewport.NeedsScroll(row.Identity)
                     });
             }
         }
@@ -328,6 +331,7 @@ namespace ZoomHelper
         internal readonly string Identity;
         internal readonly ZoomPhoneNumber Number;
         internal readonly uint Owner;
+        internal ZoomListViewport Viewport;
         internal bool IsOffscreen;
         internal string Phone { get { return Number.Value; } }
         internal string Suffix { get { return Number.Suffix; } }

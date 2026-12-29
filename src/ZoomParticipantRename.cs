@@ -56,7 +56,7 @@ namespace ZoomHelper
 
         internal static bool CanReachOffscreen(ZoomParticipant target)
         {
-            return target.Element != null && (ZoomAccessibility.Attempt(() => ScrollItem(target)) != null ||
+            return target.Element != null && (target.Viewport != null || ZoomAccessibility.Attempt(() => ScrollItem(target)) != null ||
                 ZoomAccessibility.Attempt(() => ZoomRenameWindows.OffscreenOptions(target)) != null);
         }
 
@@ -81,9 +81,10 @@ namespace ZoomHelper
             string contactSuffix = null, ZoomPhoneNumber revealedNumber = null)
         {
             string step = Localize.Get("FindParticipantStep");
+            ZoomListViewport viewport = null;
             try
             {
-                return ApplyCore(selected, name, useOpenDialog, contactSuffix, revealedNumber, ref step);
+                return ApplyCore(selected, name, useOpenDialog, contactSuffix, revealedNumber, ref step, ref viewport);
             }
             catch (Exception error)
             {
@@ -91,10 +92,14 @@ namespace ZoomHelper
                     throw;
                 return new ZoomRenameResult(Localize.Format("RenameControlUnavailable", step));
             }
+            finally
+            {
+                if (viewport != null) ZoomAccessibility.Attempt(viewport.Restore);
+            }
         }
 
         private static ZoomRenameResult ApplyCore(ZoomParticipant selected, string name, bool useOpenDialog,
-            string contactSuffix, ZoomPhoneNumber revealedNumber, ref string step)
+            string contactSuffix, ZoomPhoneNumber revealedNumber, ref string step, ref ZoomListViewport viewport)
         {
             ZoomParticipantScan before = ZoomParticipantScan.Read();
             if (!before.AllowsRename)
@@ -105,7 +110,14 @@ namespace ZoomHelper
             if (target == null)
                 return new ZoomRenameResult(Localize.Get("RenameTargetChanged"));
 
-            if (!useOpenDialog && target.IsOffscreen)
+            if (!useOpenDialog && target.Viewport != null)
+            {
+                viewport = target.Viewport;
+                if (!viewport.Reveal(target))
+                    return ZoomRenameResult.WaitForVisibility();
+                target.IsOffscreen = false;
+            }
+            else if (!useOpenDialog && target.IsOffscreen)
             {
                 var scroll = ZoomAccessibility.Attempt(() => ScrollItem(target));
                 if (scroll != null)
@@ -157,6 +169,7 @@ namespace ZoomHelper
                 // A closing dialog temporarily changes the top-level window list and invalidates the panel cache.
                 if (ZoomWindows.IsZoomRenameWindow(filled.Window))
                     return null;
+                if (target.Viewport != null && !target.Viewport.Restore()) return null;
                 ZoomParticipantScan after = ZoomParticipantScan.Read();
                 var currentNames = after.DisplayIds(target.Meeting, name);
                 return after.AllowsRename && !after.Participants.Any(target.IsSame) &&
@@ -219,6 +232,9 @@ namespace ZoomHelper
             ZoomParticipant target = scope.Target;
             Func<ZoomActionControl> findMore = () =>
             {
+                // A second full traversal during hover would move the button out from under the pointer.
+                if (target.Viewport != null)
+                    return target.Viewport.Reveal(target) ? ZoomRenameWindows.FindMore(target) : null;
                 ZoomParticipant fresh = FindTarget(ZoomParticipantScan.Read(), target, contactSuffix);
                 return fresh == null ? null : ZoomRenameWindows.FindMore(fresh);
             };

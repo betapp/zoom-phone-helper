@@ -22,6 +22,20 @@ namespace ParticipantSimulator
         private readonly bool itemContainer;
         private readonly Action<Participant> more;
         internal bool FocusableRows { get; set; }
+        internal bool Clipped { get; set; }
+
+        internal IRawElementProviderFragment Provider()
+        {
+            return ((ListPeer)UIElementAutomationPeer.CreatePeerForElement(this)).Provider();
+        }
+
+        internal void ScrollWheel(int delta)
+        {
+            var viewer = PanelReplay.FindViewer(this);
+            if (viewer == null || delta == 0) return;
+            viewer.ScrollToVerticalOffset(viewer.VerticalOffset - Math.Sign(delta) * 35);
+            UpdateLayout();
+        }
         internal bool ListFocusable { get; set; }
         internal bool SelectionRequired { get; set; }
 
@@ -49,7 +63,7 @@ namespace ParticipantSimulator
             row.Padding = row.BorderThickness = new Thickness(0);
             row.VerticalContentAlignment = VerticalAlignment.Stretch;
             AutomationProperties.SetIsOffscreenBehavior(row, IsOffscreenBehavior.FromClip);
-            if (!itemContainer && person.IsPhone && person.Recorded == null)
+            if (!Clipped && !itemContainer && person.IsPhone && person.Recorded == null)
                 row.Loaded += CaptureCallerVisibility;
             row.Content = CreateContent(person);
         }
@@ -97,6 +111,13 @@ namespace ParticipantSimulator
         {
             var name = new PanelText { TextTrimming = TextTrimming.CharacterEllipsis, Padding = new Thickness(0, 8, 0, 0) };
             name.SetBinding(TextBlock.TextProperty, new Binding("Name") { Source = person, Mode = BindingMode.OneWay });
+            if (person.Waiting)
+            {
+                var waiting = new RowContent();
+                name.Margin = new Thickness(53, 0, 0, 0);
+                waiting.Children.Add(name);
+                return waiting;
+            }
             if (person.IsGroup || person.Name.Length == 0)
             {
                 name.FontWeight = FontWeights.SemiBold;
@@ -234,6 +255,10 @@ namespace ParticipantSimulator
         private sealed class ListPeer : ListBoxAutomationPeer, ISelectionProvider
         {
             internal ListPeer(ParticipantList list) : base(list) { }
+            internal IRawElementProviderFragment Provider()
+            {
+                return (IRawElementProviderFragment)ProviderFromPeer(this);
+            }
 
             private ParticipantList List { get { return (ParticipantList)Owner; } }
             protected override string GetClassNameCore() { return List.itemContainer ? base.GetClassNameCore() : ""; }

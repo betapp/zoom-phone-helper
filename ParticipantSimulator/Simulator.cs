@@ -60,7 +60,7 @@ namespace ParticipantSimulator
             string recording = PanelTrace.InputFile(args);
             NativeWindow window;
             if (recording == null)
-                window = new Simulator(args.Contains("--item-container"), paired, releasePanel, args.Contains("--focusable")).meeting;
+                window = new Simulator(args.Contains("--item-container"), paired, releasePanel, args.Contains("--focusable"), args.Contains("--clipped")).meeting;
             else
             {
                 PanelTrace trace;
@@ -83,9 +83,10 @@ namespace ParticipantSimulator
             }
         }
 
-        private Simulator(bool itemContainer, bool paired, bool releasePanel, bool focusable)
+        private Simulator(bool itemContainer, bool paired, bool releasePanel, bool focusable, bool clipped)
         {
-            list = new ParticipantList(itemContainer, ShowMore) { Width = 372, FocusableRows = focusable };
+            if (clipped) itemContainer = false;
+            list = new ParticipantList(itemContainer, ShowMore) { Width = 372, FocusableRows = focusable, Clipped = clipped };
             AutomationProperties.SetName(list, Localize.Get("List"));
             panel = new ParticipantPanel(AddCaller, list.MuteAll, ToggleList) { Width = 372 };
             panel.SetList(list);
@@ -122,8 +123,9 @@ namespace ParticipantSimulator
             layout.Children.Add(new ScrollViewer { Content = controls, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
             string title = Localize.Get("Title") + (itemContainer ? " · ItemContainer" : " · Zoom 7.3");
             if (releasePanel) title += " · Helper 2.12";
-            meeting = new NativeWindow("ConfMultiTabContentWndClass", title, 604, 703 + ParticipantPanel.SurroundHeight,
+            meeting = new NativeWindow("ConfMultiTabContentWndClass", title, 604, (clipped ? 194 : 703) + ParticipantPanel.SurroundHeight,
                 layout, IntPtr.Zero, false, paired);
+            if (clipped) meeting.Wheel += list.ScrollWheel;
             meeting.Closed += arrival.Stop;
             arrival.Tick += delegate
             {
@@ -170,6 +172,8 @@ namespace ParticipantSimulator
         {
             int count = people.Count(p => !p.IsGroup && p != pending) + (partial.IsChecked == true ? 1 : 0);
             panel.SetCount(count);
+            if (pending != null && people.Count >= 3 && people[2].IsGroup)
+                people[2].SetSection(Localize.Format("JoinedSection", count));
         }
 
         private void Reset()
@@ -185,7 +189,14 @@ namespace ParticipantSimulator
             sequence = 0;
             people.Clear();
             people.Add(new Participant("Alex", Localize.Get("Host")));
+            if (list.Clipped)
+            {
+                people.Add(NextCaller());
+                people.Add(NextCaller());
+            }
+            // Keep the test profile's known contact at the very end.
             people.Add(Participant.Caller("490000009025"));
+            if (list.Clipped) ToggleWaiting();
             list.ScrollIntoView(people[0]);
         }
 
@@ -248,6 +259,7 @@ namespace ParticipantSimulator
             if (pending != null)
             {
                 var admitted = pending;
+                admitted.Waiting = false;
                 pending = null;
                 for (int i = 0; i < 3; i++) people.RemoveAt(0);
                 waiting.Content = Localize.Get("Waiting");
@@ -256,9 +268,10 @@ namespace ParticipantSimulator
             else
             {
                 pending = NextCaller();
-                people.Insert(0, new Participant(Localize.Get("Meeting"), group: true));
+                pending.Waiting = true;
+                people.Insert(0, new Participant(Localize.Format("JoinedSection", people.Count), group: true));
                 people.Insert(0, pending);
-                people.Insert(0, new Participant(Localize.Get("Waiting"), group: true));
+                people.Insert(0, new Participant(Localize.Format("WaitingSection", 1), group: true));
                 waiting.Content = Localize.Get("Admit");
             }
         }

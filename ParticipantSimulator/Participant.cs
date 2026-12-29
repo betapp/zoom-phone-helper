@@ -8,6 +8,7 @@ namespace ParticipantSimulator
         public string Name { get; private set; }
         public string Role { get; private set; }
         public bool IsGroup { get; private set; }
+        internal bool Waiting { get; set; }
         public bool IsPhone { get { return Number != null; } }
         internal string Number { get; private set; }
         internal PanelRow Recorded { get; private set; }
@@ -21,6 +22,7 @@ namespace ParticipantSimulator
             get
             {
                 if (IsGroup || string.IsNullOrEmpty(Name)) return Name;
+                if (Waiting) return Localize.Format("WaitingCaller", Name);
                 string detail = IsPhone ? Localize.Get("Phone") : Role;
                 string state = Localize.Format("State", Localize.Get(Muted ? "Muted" : "Unmuted"),
                     Localize.Get(Video ? "VideoOn" : "VideoOff"));
@@ -34,6 +36,13 @@ namespace ParticipantSimulator
             Role = role;
             IsGroup = group;
             Muted = true;
+        }
+
+        internal void SetSection(string name)
+        {
+            if (!IsGroup || Name == name) return;
+            Name = name;
+            if (PropertyChanged != null) PropertyChanged(this, new PropertyChangedEventArgs("Name"));
         }
 
         internal void ToggleAudio() { Muted = !Muted; Modified = true; }

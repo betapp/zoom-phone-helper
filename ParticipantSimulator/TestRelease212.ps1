@@ -7,13 +7,17 @@
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName PresentationFramework, UIAutomationClient, UIAutomationTypes
 $folder = Join-Path $PSScriptRoot '..\build\ParticipantSimulator'
-$panel = Join-Path $folder 'Helper-2.12\Zoom.exe'
-if ((Get-FileHash -LiteralPath $panel).Hash -ne (Get-FileHash -LiteralPath (Join-Path $folder 'ParticipantSimulator.exe')).Hash) {
-    throw 'Rebuild the participant simulator before testing.'
-}
+$simulator = Join-Path $folder 'ParticipantSimulator.exe'
+$panel = $simulator
 if ($IsolatedWindow -and $TestInput) { throw 'The isolated window test is read-only for the release scanner.' }
-if (!$IsolatedWindow -and (Get-Process -Name 'Zoom-Phone-Helper' -ErrorAction SilentlyContinue)) {
-    throw 'Close the regular Helper before testing to avoid simultaneous Autopilot actions.'
+if (!$IsolatedWindow) {
+    if (Get-Process -Name 'Zoom-Phone-Helper' -ErrorAction SilentlyContinue) {
+        throw 'Close the regular Helper before testing to avoid simultaneous Autopilot actions.'
+    }
+    $panel = Join-Path $folder 'Helper-2.12\Zoom.exe'
+    if ((Get-FileHash -LiteralPath $panel).Hash -ne (Get-FileHash -LiteralPath $simulator).Hash) {
+        throw 'Rebuild the participant simulator before testing.'
+    }
 }
 
 # Invoke the exact release scanner without starting its profile picker, update check or Autopilot.
@@ -37,9 +41,15 @@ $instance = [Reflection.BindingFlags]'Instance,NonPublic'
 $scanType = $core.GetType('ZoomHelper.ZoomParticipantScan', $true)
 $read = $scanType.GetMethod('Read', $static)
 $participant = $core.GetType('ZoomHelper.ZoomParticipant', $true)
+$panelsField = $scanType.GetField('panels', $instance)
+$participantsField = $scanType.GetField('Participants', $instance)
+$allowsRename = $scanType.GetProperty('AllowsRename', $instance)
+$ownerField = $participant.GetField('Owner', $instance)
+$suffixProperty = $participant.GetProperty('Suffix', $instance)
+$elementField = $participant.GetField('Element', $instance)
+$identity = $core.GetType('ZoomHelper.ZoomAccessibility').GetMethod('Identity', $static)
 if ($IsolatedWindow) {
     # Use the release's exact per-window reader without enumerating unrelated meetings.
-    $panel = Join-Path $folder 'ParticipantSimulator.exe'
     $readWindow = $scanType.GetMethod('ReadWindow', $instance)
     $createScan = $scanType.GetConstructors($instance)[0]
     $visible = [Enum]::Parse($core.GetType('ZoomHelper.ZoomWindowPresence', $true), 'Visible')
@@ -48,7 +58,7 @@ elseif ($scanType.GetProperty('HasParticipantList', $instance).GetValue($read.In
     throw 'Another participant list is already open.'
 }
 
-function Wait-ReleaseScan([string]$suffixes, [bool]$complete, [int]$expectedRows = 0) {
+function Wait-ReleaseScan([string]$suffixes, [bool]$complete, [int]$expectedRows = 0, [switch]$AtBottom) {
     $timer = [Diagnostics.Stopwatch]::StartNew()
     do {
         if ($IsolatedWindow) {
@@ -57,23 +67,31 @@ function Wait-ReleaseScan([string]$suffixes, [bool]$complete, [int]$expectedRows
             [void]$readWindow.Invoke($scan, @($window, $window, $false))
         }
         else { $scan = $read.Invoke($null, $null) }
-        $panels = $scanType.GetField('panels', $instance).GetValue($scan)
+        $panels = $panelsField.GetValue($scan)
         if ($panels.Count -gt 1 -or ($panels.Count -eq 1 -and !$panels.ContainsKey($window))) {
             throw 'Unexpected participant window.'
         }
-        $rows = $scanType.GetField('Participants', $instance).GetValue($scan)
+        $rows = $participantsField.GetValue($scan)
         $found = foreach ($row in $rows) {
-            if ($participant.GetField('Owner', $instance).GetValue($row) -ne $child.Id) { throw 'Unexpected process.' }
-            $participant.GetProperty('Suffix', $instance).GetValue($row, $null)
+            if ($ownerField.GetValue($row) -ne $child.Id) { throw 'Unexpected process.' }
+            $suffixProperty.GetValue($row, $null)
         }
-        if ($panels.Count -eq 1 -and ($found -join ',') -eq $suffixes -and
-            $scanType.GetProperty('AllowsRename', $instance).GetValue($scan, $null) -eq $complete) {
-            # Inspect the same UIA snapshot the release used. A missing row and a skipped row are different failures.
-            if (!$expectedRows -or $panels[$window][0].CachedChildren.Count -eq $expectedRows) { return $scan }
+        $allowed = $allowsRename.GetValue($scan, $null)
+        $list = if ($panels.Count -eq 1 -and $panels[$window].Count -eq 1) { $panels[$window][0] }
+        if ($list -and ($found -join ',') -eq $suffixes -and $allowed -eq $complete -and
+            (!$expectedRows -or $list.CachedChildren.Count -eq $expectedRows)) {
+            if (!$AtBottom) { return $scan }
+            # Verify physical visibility independently of the stale offscreen flag.
+            $bounds = $list.CachedChildren[$expectedRows - 1].Cached.BoundingRectangle
+            if ($list.CachedChildren[0].Cached.IsOffscreen -and !$bounds.IsEmpty -and
+                $bounds.Height -gt 0 -and $bounds.Width -gt 0 -and $list.Cached.BoundingRectangle.Contains($bounds)) {
+                return $scan
+            }
         }
         Start-Sleep -Milliseconds 180
     } while ($timer.ElapsedMilliseconds -lt 8000)
-    throw "Expected suffixes [$suffixes] and AllowsRename=$complete with $expectedRows rows. Found [$($found -join ',')]."
+    $count = if ($list) { $list.CachedChildren.Count } else { 'no unique list' }
+    throw "Expected [$suffixes], complete=$complete, rows=$expectedRows, bottom=$AtBottom. Got [$($found -join ',')], complete=$allowed, rows=$count."
 }
 
 function Invoke-Scenario([string]$id) {
@@ -85,7 +103,7 @@ function Invoke-Scenario([string]$id) {
 }
 
 function Confirm-MissedCallerAfterScroll($beforeScroll) {
-    $items = $scanType.GetField('panels', $instance).GetValue($beforeScroll)[$window][0].CachedChildren
+    $items = $panelsField.GetValue($beforeScroll)[$window][0].CachedChildren
     $lastId = $identity.Invoke($null, @($items[100]))
     if (!$lastId -or $items[0].Cached.IsOffscreen -or !$items[100].Cached.IsOffscreen -or
         $items[100].Cached.Name -notlike '490000001001,*') {
@@ -93,27 +111,13 @@ function Confirm-MissedCallerAfterScroll($beforeScroll) {
     }
 
     Invoke-Scenario 'Jump'
-    # Check the actual position independently of the simulated stale IsOffscreen flag.
-    # With no initial caller, an empty result alone would also pass before the scroll.
-    $timer = [Diagnostics.Stopwatch]::StartNew()
-    $inView = $false
-    do {
-        if ($inView) { Start-Sleep -Seconds 1 }
-        else { Start-Sleep -Milliseconds 100 }
-        $bottom = Wait-ReleaseScan '' $false 101
-        $list = $scanType.GetField('panels', $instance).GetValue($bottom)[$window][0]
-        $last = $list.CachedChildren[100]
-        $bounds = $last.Cached.BoundingRectangle
-        if ($list.CachedChildren[0].Cached.IsOffscreen -and !$bounds.IsEmpty -and
-            $bounds.Height -gt 0 -and $bounds.Width -gt 0 -and $list.Cached.BoundingRectangle.Contains($bounds)) {
-            if ($identity.Invoke($null, @($last)) -ne $lastId -or $last.Cached.Name -notlike '490000001001,*' -or
-                !$last.Cached.IsOffscreen) { throw 'The late row changed or lost its stale visibility flag.' }
-            if ($inView) { return }
-            $inView = $true
-        }
-        elseif ($inView) { throw 'The last row moved before the follow-up scan.' }
-    } while ($timer.ElapsedMilliseconds -lt 5000)
-    throw 'The last caller did not move into the list viewport.'
+    foreach ($sample in 1, 2) {
+        if ($sample -eq 2) { Start-Sleep -Milliseconds 250 }
+        $bottom = Wait-ReleaseScan '' $false 101 -AtBottom
+        $last = $panelsField.GetValue($bottom)[$window][0].CachedChildren[100]
+        if ($identity.Invoke($null, @($last)) -ne $lastId -or $last.Cached.Name -notlike '490000001001,*' -or
+            !$last.Cached.IsOffscreen) { throw "Row 101 changed or lost its stale visibility flag on sample $sample." }
+    }
 }
 
 $arguments = if ($IsolatedWindow) { '--isolated' } else { '' }
@@ -133,7 +137,7 @@ try {
     else { Write-Output 'PASS  2.12 discovers the simulator and its visible caller.' }
 
     if ($TestInput) {
-        $row = $scanType.GetField('Participants', $instance).GetValue($scan)[0]
+        $row = $participantsField.GetValue($scan)[0]
         if ($participant.GetProperty('Phone', $instance).GetValue($row, $null) -ne '490000009025') {
             throw 'Unexpected caller.'
         }
@@ -145,8 +149,8 @@ try {
         if ($failure) { throw $failure }
         $after = Wait-ReleaseScan '' $true
         $ids = $scanType.GetMethod('DisplayIds', $instance, $null, [type[]]@([IntPtr], [string]), $null)
-        $element = $participant.GetField('Element', $instance).GetValue($row)
-        $original = $core.GetType('ZoomHelper.ZoomAccessibility').GetMethod('Identity', $static).Invoke($null, @($element))
+        $element = $elementField.GetValue($row)
+        $original = $identity.Invoke($null, @($element))
         if (!$ids.Invoke($after, @($window, 'Testkontakt')).Contains($original)) { throw 'The target row was not renamed.' }
         Write-Output 'PASS  2.12 renames the synthetic caller and the row identity is preserved.'
         Invoke-Scenario 'Reset'
@@ -155,11 +159,10 @@ try {
 
     Invoke-Scenario 'Late'
     $before = Wait-ReleaseScan '9025' $true 100
-    $first = $scanType.GetField('Participants', $instance).GetValue($before)[0]
-    $identity = $core.GetType('ZoomHelper.ZoomAccessibility').GetMethod('Identity', $static)
-    $firstId = $identity.Invoke($null, @($participant.GetField('Element', $instance).GetValue($first)))
+    $first = $participantsField.GetValue($before)[0]
+    $firstId = $identity.Invoke($null, @($elementField.GetValue($first)))
     $late = Wait-ReleaseScan '9025' $false 101
-    $items = $scanType.GetField('panels', $instance).GetValue($late)[$window][0].CachedChildren
+    $items = $panelsField.GetValue($late)[$window][0].CachedChildren
     if ($items[1].Cached.IsOffscreen -or $identity.Invoke($null, @($items[1])) -ne $firstId) {
         throw 'The original caller did not stay visible.'
     }

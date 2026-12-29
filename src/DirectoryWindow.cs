@@ -95,8 +95,12 @@ namespace ZoomHelper
             edit.Click += delegate { EditContact(Selected); };
             remove.Click += delegate { RemoveContact(); };
             results.SelectionChanged += delegate { UpdateActions(); };
-            results.CommandBindings.Add(new CommandBinding(ApplicationCommands.Copy, CopyName,
-                (sender, args) => args.CanExecute = args.Parameter is ContactRow || Selected != null));
+            // Recycled buttons can retain a disabled command state after they reappear.
+            // Only keyboard copy depends on the selection. A click uses the displayed row.
+            results.AddHandler(ButtonBase.ClickEvent, new RoutedEventHandler(OnResultClick));
+            results.CommandBindings.Add(new CommandBinding(ApplicationCommands.Copy,
+                (sender, args) => CopyName(results.SelectedItem as ContactRow),
+                (sender, args) => args.CanExecute = Selected != null));
             results.MouseDoubleClick += OnDoubleClick;
             Window.PreviewKeyDown += OnKeyDown;
             Refresh();
@@ -455,9 +459,18 @@ namespace ZoomHelper
             search.Focus();
         }
 
-        private async void CopyName(object sender, ExecutedRoutedEventArgs args)
+        private void OnResultClick(object sender, RoutedEventArgs args)
         {
-            var row = args.Parameter as ContactRow ?? results.SelectedItem as ContactRow;
+            var button = args.OriginalSource as Button;
+            if (button == null || button.Name != "CopyName")
+                return;
+
+            args.Handled = true;
+            CopyName(button.DataContext as ContactRow);
+        }
+
+        private async void CopyName(ContactRow row)
+        {
             if (row == null)
                 return;
 

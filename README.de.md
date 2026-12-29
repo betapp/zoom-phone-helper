@@ -12,6 +12,6 @@ Lade `Zoom-Phone-Helper.exe` von [GitHub Releases](https://github.com/betapp/zoo
 
 Führe auf 64-Bit-Windows in Windows PowerShell `.\src\Build.ps1` aus, um `build\Zoom-Phone-Helper.exe` zu erstellen. Mit `-Test` startest du die Tests.
 
-Mit dem [lokalen Teilnehmer-Simulator](ParticipantSimulator/README.md) kannst du lange Listen, neue Anrufer und Umbenennungen ohne Zoom-Meeting testen. `.\ParticipantSimulator\Build.ps1 -Test` baut das separate Testprojekt und prüft das Zusammenspiel mit dem Helper.
+Mit dem [lokalen Teilnehmer-Simulator](ParticipantSimulator/README.md) kannst du lange Listen, neue Anrufer und Umbenennungen ohne Zoom-Meeting testen. `.\ParticipantSimulator\Build.ps1 -Test` baut das separate Testprojekt und prüft das Zusammenspiel mit dem Helper. Mit `.\build\ParticipantSimulator\SimulatorHelper.exe --clipped` startest du die kurze Zoom-7.3-Liste mit Warteraum und einem zunächst verdeckten letzten Anrufer.
 
 Ab v2.11.0.5 gilt für Zoom Phone Helper die [MIT-Lizenz mit Commons Clause](LICENSE). Für Versionen bis einschließlich v2.11.0.4 gilt die MIT-Lizenz.

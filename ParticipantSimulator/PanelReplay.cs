@@ -156,7 +156,7 @@ namespace ParticipantSimulator
             list.UpdateLayout();
         }
 
-        private static ScrollViewer FindViewer(DependencyObject parent)
+        internal static ScrollViewer FindViewer(DependencyObject parent)
         {
             for (int i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
             {

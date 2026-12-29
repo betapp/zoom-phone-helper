@@ -13,9 +13,9 @@ About displays the installed version and the latest release notes. Update `Embed
 
 ## Versioning
 
-Use `MAJOR.MINOR.PATCH`. For a release with new features, increment the minor version and reset the patch to zero. For bug fixes alone, increment the patch. From `2.15.0`, the next feature release is `2.16.0` and the next bugfix release is `2.15.1`.
+Use `MAJOR.MINOR.PATCH`. For a release with new features, increment the minor version and reset the patch to zero. For bug fixes alone, increment the patch. From `2.16.0`, the next feature release is `2.17.0` and the next bugfix release is `2.16.1`.
 
-Use the three-part version in `src/Program.cs`, the release title and the Git tag, for example `v2.15.1`. The Win32 manifest requires a fourth component, which stays at zero. The updater treats a trailing Windows zero as the same version.
+Use the three-part version in `src/Program.cs`, the release title and the Git tag, for example `v2.16.1`. The Win32 manifest requires a fourth component, which stays at zero. The updater treats a trailing Windows zero as the same version.
 
 Release 2.14.0 uses the transition tag `v2.14.0.0` so clients through 2.13 can find it. Those clients only recognize four-part tags. Anyone who skips the transition release can download the latest EXE manually and resume automatic updates.
 

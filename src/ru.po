@@ -523,7 +523,7 @@ msgstr "Номер телефона"
 
 msgctxt "PhoneSuffix"
 msgid "Last digits"
-msgstr "Последние цифры"
+msgstr "Конец номера"
 
 msgctxt "PossibleContacts"
 msgid "Possible contacts"
@@ -945,8 +945,8 @@ msgid "Windows could not start the updater. Error {0}."
 msgstr "Windows не удалось запустить обновление. Ошибка {0}."
 
 msgctxt "EmbeddedReleaseNotes"
-msgid "### Urgent updates\n\n- When a release is marked as urgent, Zoom Phone Helper highlights it at startup and recommends updating now.\n- If you choose **Later**, a highlighted reminder stays in the main window. Select it to reopen the release notes and start the update."
-msgstr "### Срочные обновления\n\n- При запуске Zoom Phone Helper выделяет срочные обновления и рекомендует установить их сразу.\n- Если выбрать **Позже**, в главном окне останется яркое напоминание. Нажмите на него, чтобы перечитать список изменений и запустить обновление."
+msgid "### Phone participants in Zoom\n\n- When Zoom exposes only part of the list, the helper scrolls through overlapping sections and checks the identity of the row they share. This lets it reach a caller below the visible area.\n- The helper checks the number of participants in the meeting separately from the waiting room. It suspends automatic renaming if the list is incomplete or a match is ambiguous. Callers become eligible only after admission.\n\n### Contact list\n\n- The arrow next to the search field points to the last digits of each number. You can still search by name.\n- Copy buttons remain active after scrolling or resizing the window. A click copies the name in that row. **Ctrl+C** copies the selected name."
+msgstr "### Участники Zoom, подключённые по телефону\n\n- Если Zoom предоставляет только часть списка, приложение прокручивает его и сверяет общую строку соседних фрагментов. Так оно находит и тех, кто находится ниже видимой области.\n- Приложение отдельно проверяет число участников конференции и число ожидающих. Если список неполон или соответствие неоднозначно, автоматическое переименование приостанавливается. Участники из зала ожидания учитываются только после допуска в конференцию.\n\n### Список контактов\n\n- Стрелка у поля поиска указывает на последние цифры номера. Поиск по имени также доступен.\n- Кнопки копирования остаются активными после прокрутки и изменения размера окна. Нажатие копирует имя из этой строки. **Ctrl+C** копирует выделенное имя."
 
 msgctxt "UpdateReleaseNotReachable"
 msgid "GitHub could not deliver the release (HTTP 404). Automatic updates need a publicly accessible release."

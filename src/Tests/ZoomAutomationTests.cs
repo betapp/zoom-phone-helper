@@ -22,6 +22,7 @@ namespace ZoomHelper.Tests
             TestRunner.Run("Direct UI Automation reads offscreen rows and checks the participant count", () => LongList(false));
             TestRunner.RunWindow("Autopilot scrolls to the top with no match and after the last rename", AutopilotScroll);
             TestRunner.Run("Incomplete or repeated participant objects cannot authorize a rename", IncompleteRows);
+            TestRunner.Run("Only joined callers count when the waiting room is open", ParticipantSections);
         }
 
         private static void WithControls(UIElement content, string title, Action<Window, IntPtr> test)
@@ -35,6 +36,12 @@ namespace ZoomHelper.Tests
             finally { window.Close(); }
         }
 
+        // UI Automation must run off the thread that owns the test controls.
+        private static void CheckAutomation(Action check)
+        {
+            TestRunner.Wait(Task.Run(check));
+        }
+
         private static void DirectRenameOptions()
         {
             var buttons = new StackPanel();
@@ -45,15 +52,15 @@ namespace ZoomHelper.Tests
             {
                 Func<string, bool> find = phone => ZoomRenameWindows.FindDirectMore(
                     AutomationElement.FromHandle(handle), phone) != null;
-                TestRunner.Wait(Task.Run(() =>
+                CheckAutomation(() =>
                 {
                     Assert.True(find("49***0007"), "The matching participant exposes a direct action.");
                     Assert.True(!find("33***0007"), "The same suffix cannot authorize a different number.");
-                }));
+                });
                 second.Visibility = Visibility.Visible;
                 window.UpdateLayout();
-                TestRunner.Wait(Task.Run(() =>
-                    Assert.True(!find("49***0007"), "Duplicate visible actions are ambiguous.")));
+                CheckAutomation(() =>
+                    Assert.True(!find("49***0007"), "Duplicate visible actions are ambiguous."));
             });
         }
 
@@ -75,22 +82,22 @@ namespace ZoomHelper.Tests
             {
                 var target = ReadWindow(handle).Participants.Single();
                 Assert.True(target.IsOffscreen, "The caller must start below the visible list.");
-                Action<bool> verify = expected => TestRunner.Wait(Task.Run(() =>
-                    Assert.Equal(expected, ZoomRenameWindows.OffscreenOptions(target) != null, "Check only the caller's own action.")));
-                verify(true);
-                TestRunner.Wait(Task.Run(() =>
+                Action<bool, string> verify = (expected, state) => CheckAutomation(() =>
+                    Assert.Equal(expected, ZoomRenameWindows.OffscreenOptions(target) != null, "Caller options " + state));
+                verify(true, "enabled");
+                CheckAutomation(() =>
                 {
                     var changed = new ZoomParticipant(target.Element, handle, target.Number, "different-row");
                     Assert.True(ZoomRenameWindows.OffscreenOptions(changed) == null, "A new row must be rejected.");
                     var other = new ZoomParticipant(target.Element, handle, ZoomPhoneNumber.Read("33***0007"), target.Identity);
                     Assert.True(ZoomRenameWindows.OffscreenOptions(other) == null, "A shared suffix does not identify a caller.");
-                }));
+                });
                 button.IsEnabled = false;
-                verify(false);
+                verify(false, "disabled");
                 button.IsEnabled = true;
                 actions.Children.Add(new Button { Content = "Weitere Optionen" });
                 window.UpdateLayout();
-                verify(false);
+                verify(false, "duplicated");
                 Assert.Equal(-1, list.SelectedIndex, "Probing options never selects a participant.");
             });
         }
@@ -103,21 +110,21 @@ namespace ZoomHelper.Tests
             menu.Children.Add(new MenuItem { Header = "Remove" });
             WithControls(menu, "Participant options", (window, handle) =>
             {
-                Action<bool> verify = expected => TestRunner.Wait(Task.Run(() =>
+                Action<bool, string> verify = (expected, state) => CheckAutomation(() =>
                 {
                     var item = ZoomRenameWindows.FindDirectRename(AutomationElement.FromHandle(handle));
-                    Assert.Equal(expected, item != null, "Discovery requires a unique enabled rename command.");
+                    Assert.Equal(expected, item != null, "Rename menu discovery " + state);
                     Assert.Equal(expected, ZoomRenameWindows.FindPopupRename(handle) != null,
-                        "The final check before a click must agree with discovery.");
-                }));
-                verify(true);
+                        "Rename menu before clicking " + state);
+                });
+                verify(true, "enabled");
                 rename.IsEnabled = false;
                 window.UpdateLayout();
-                verify(false);
+                verify(false, "disabled");
                 rename.IsEnabled = true;
                 menu.Children.Add(new MenuItem { Header = "Rename" });
                 window.UpdateLayout();
-                verify(false);
+                verify(false, "duplicated");
             });
         }
 
@@ -130,15 +137,15 @@ namespace ZoomHelper.Tests
             WithControls(controls, "Umbenennen", (window, handle) =>
             {
                 Func<bool> detected = () => ZoomRenameWindows.ReadDialog(handle) != null;
-                TestRunner.Wait(Task.Run(() => Assert.True(detected(), "Read the name field and confirmation button.")));
+                CheckAutomation(() => Assert.True(detected(), "Read the name field and confirmation button."));
                 var extra = new TextBox();
                 controls.Children.Add(extra);
                 window.UpdateLayout();
-                TestRunner.Wait(Task.Run(() => Assert.True(!detected(), "Two editable fields block a rename.")));
+                CheckAutomation(() => Assert.True(!detected(), "Two editable fields block a rename."));
                 controls.Children.Remove(extra);
                 controls.Children.Add(new Button { Content = "Save" });
                 window.UpdateLayout();
-                TestRunner.Wait(Task.Run(() => Assert.True(!detected(), "Two confirmation buttons block a rename.")));
+                CheckAutomation(() => Assert.True(!detected(), "Two confirmation buttons block a rename."));
                 Assert.Equal("49***0007", edit.Text, "Dialog discovery never writes into the field.");
             });
         }
@@ -185,13 +192,14 @@ namespace ZoomHelper.Tests
                 {
                     if (args.VerticalChange != 0) moves++;
                 }));
-                TestRunner.Wait(Task.Run(() =>
+                CheckAutomation(() =>
                 {
                     var panel = AutomationElement.FromHandle(handle).FindFirst(TreeScope.Descendants,
                         new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.List));
-                    var rows = ZoomParticipantRows.Read(panel, 100);
-                    Assert.Equal(virtualized, rows.UsesItemContainer, "Use the expected provider for this fixture.");
-                }));
+                    object pattern;
+                    Assert.Equal(virtualized, panel.TryGetCurrentPattern(ItemContainerPattern.Pattern, out pattern),
+                        "The fixture must expose the expected UI Automation provider.");
+                });
                 ZoomParticipantScan scan = ReadWindow(handle);
                 Assert.True(scan.HasParticipantList && scan.AllowsRename, "All 100 rows must be available.");
                 Assert.Sequence(new[] { "1001", "9025" }, scan.Participants.Select(row => row.Suffix), "Include the last caller.");
@@ -223,13 +231,7 @@ namespace ZoomHelper.Tests
                 var contacts = new List<Contact>();
                 int renames = 0;
                 var monitor = new ZoomMonitor(directory, () => contacts, () => true, () => { },
-                    read: () =>
-                    {
-                        bool available = false;
-                        var scan = new ZoomParticipantScan();
-                        scan.ReadWindow(handle, handle, ref available);
-                        return scan;
-                    },
+                    read: () => ScanWindow(handle),
                     probe: () => ZoomWindowPresence.Visible,
                     rename: (caller, contact) =>
                     {
@@ -259,13 +261,48 @@ namespace ZoomHelper.Tests
 
         private static ZoomParticipantScan ReadWindow(IntPtr handle)
         {
+            var scan = Task.Run(() => ScanWindow(handle));
+            TestRunner.Wait(scan);
+            return scan.Result;
+        }
+
+        private static ZoomParticipantScan ScanWindow(IntPtr handle)
+        {
             var scan = new ZoomParticipantScan();
-            TestRunner.Wait(Task.Run(() =>
-            {
-                bool available = false;
-                scan.ReadWindow(handle, handle, ref available);
-            }));
+            bool available = false;
+            scan.ReadWindow(handle, handle, ref available);
             return scan;
+        }
+
+        private static ZoomParticipantRows Sections(int? count, params string[] labels)
+        {
+            var rows = new ZoomParticipantRows();
+            for (int i = 0; i < labels.Length; i++)
+                rows.Add(null, i.ToString(), labels[i]);
+            rows.CheckCount(count, false);
+            return rows;
+        }
+
+        private static void ParticipantSections()
+        {
+            const string waiting = "Warteraum (1), Erweitert, Optionen";
+            const string pending = "490000001003, Zulassen";
+            const string joined = "Beigetreten (2), Erweitert";
+            const string phone = "490000009025, Telefon";
+            var rows = Sections(2, waiting, pending, joined, "Alex", phone);
+            Assert.True(rows.Complete, "The joined group agrees with the participant count.");
+            Assert.Sequence(new[] { "Alex", phone }, rows.Items.Select(r => r.Label),
+                "Exclude both headers and the waiting caller without losing the host.");
+            Assert.True(Sections(1, "Waiting room (1), Expanded", "490000001003, Admit",
+                "Joined (1), Expanded", phone).Complete, "English group labels work too.");
+            Assert.True(!Sections(1, waiting, pending).Complete, "A waiting section alone cannot authorize a rename.");
+            Assert.True(!Sections(1, pending).Complete, "Do not treat an isolated admission action as a joined caller.");
+            Assert.True(!Sections(2, waiting, joined, "Alex", phone).Complete, "The announced waiting caller is missing.");
+            Assert.True(!Sections(1, waiting, pending, joined, phone).Complete, "The joined count disagrees with the heading.");
+            Assert.True(!Sections(1, "Joined (1), Collapsed", phone).Complete, "Collapsed groups are not reliable.");
+            Assert.True(!Sections(1, "Alex", waiting, pending, "Beigetreten (1), Erweitert").Complete,
+                "Reject unexpected group order even if both counts agree.");
+            Assert.True(!Sections(null, joined, "Alex", phone).Complete, "Require an independent participant count.");
         }
 
         private static void IncompleteRows()

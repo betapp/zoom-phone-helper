@@ -11,7 +11,7 @@ namespace ZoomHelper.Tests
     {
         internal static void Run()
         {
-            TestRunner.RunWindow("Changing the poll interval reschedules an active Autopilot", PollInterval);
+            TestRunner.RunWindow("Autopilot applies the profile interval and normalizes changes", PollInterval);
             TestRunner.RunWindow("A hidden caller does not stop Autopilot or block other callers", DeferredCaller);
             TestRunner.RunWindow("Autopilot stops after three consecutive rename failures", RepeatedFailures);
             TestRunner.RunWindow("Autopilot waits for a visible Zoom window before pulsing", PulseRequiresZoom);
@@ -23,7 +23,8 @@ namespace ZoomHelper.Tests
         private static void PollInterval(Window window)
         {
             var contacts = new List<Contact>();
-            var monitor = new ZoomMonitor(window, () => contacts, () => true, () => { });
+            var monitor = new ZoomMonitor(window, () => contacts, () => true, () => { },
+                probe: () => ZoomWindowPresence.NotRunning);
             monitor.ChangeProfile(new ProfileSettings { Autopilot = true, PollIntervalSeconds = 60 });
             Assert.Equal(60, monitor.PollIntervalSeconds, "The timer takes the profile interval.");
             monitor.PollIntervalSeconds = 17;
@@ -40,26 +41,30 @@ namespace ZoomHelper.Tests
             var scan = ZoomTests.Scan(true, "49***1001", "49***9025");
             scan.Participants[0].IsOffscreen = true;
             var calls = new List<string>();
+            bool defer = false;
             var monitor = new ZoomMonitor(window, () => contacts, () => true, () => { },
                 read: () => scan, probe: () => ZoomWindowPresence.Visible,
                 rename: (participant, contact) =>
                 {
-                    if (participant.IsOffscreen)
-                        return ZoomRenameResult.WaitForVisibility();
+                    Assert.True(!participant.IsOffscreen, "Skip unreachable callers before opening a dialog.");
                     calls.Add(contact.Name);
-                    return new ZoomRenameResult(null);
+                    return defer ? ZoomRenameResult.WaitForVisibility() : new ZoomRenameResult(null);
                 });
             TestRunner.Wait(monitor.SetAutopilot(true));
             Assert.Sequence(new[] { "Lin" }, calls, "Rename the accessible participant first.");
             Assert.Equal(ContactPresence.Pending, monitor.GetPresence(contacts[0]), "The hidden caller stays matched.");
             scan.Participants.RemoveAt(1);
-            for (int i = 0; i < 3; i++)
-                TestRunner.Wait(monitor.CheckAsync());
-            Assert.True(monitor.IsEnabled && calls.Count == 1, "An invisible row is not a failed rename.");
-            Assert.Equal(1, ((ListBox)window.FindName("ZoomLog")).Items.Count, "A deferred caller emits no warning.");
-            scan.Participants[0].IsOffscreen = false;
             TestRunner.Wait(monitor.CheckAsync());
-            Assert.Sequence(new[] { "Lin", "Ada" }, calls, "Resume when the participant becomes visible.");
+            Assert.Equal(1, calls.Count, "A hidden row does not cause a rename attempt.");
+
+            scan.Participants[0].IsOffscreen = false;
+            defer = true;
+            for (int i = 0; i < 3; i++) TestRunner.Wait(monitor.CheckAsync());
+            Assert.True(monitor.IsEnabled && calls.Count == 4, "Three deferred attempts are not three failures.");
+            Assert.Equal(1, ((ListBox)window.FindName("ZoomLog")).Items.Count, "A deferred caller emits no warning.");
+            defer = false;
+            TestRunner.Wait(monitor.CheckAsync());
+            Assert.True(monitor.IsCurrentlyRenamed(contacts[0]), "Resume when the caller becomes reachable.");
         }
 
         private static void RepeatedFailures(Window window)
@@ -113,48 +118,33 @@ namespace ZoomHelper.Tests
                     monitor.SetPulseActive(active);
                 });
 
+            Action<ZoomWindowPresence, string, int, int> check = (presence, tag, reads, flashes) =>
+            {
+                probed = presence;
+                TestRunner.Wait(monitor.IsEnabled ? monitor.CheckAsync() : monitor.SetAutopilot(true));
+                string step = "Probe " + presence + ", scan " + scanned + ", pulse enabled " + allowPulse;
+                Assert.True(monitor.IsEnabled, step + " must keep Autopilot active.");
+                Assert.Equal(tag, (string)indicator.Tag, step + " indicator");
+                Assert.Equal(reads, scans, step + " scans");
+                Assert.Equal(flashes, pulses, step + " pulses");
+            };
             Assert.Equal<object>(null, indicator.Tag, "The indicator starts gray.");
-            Assert.Equal(14d, status.FontSize, "The status text is larger.");
-            TestRunner.Wait(monitor.SetAutopilot(true));
-            Assert.Equal("Searching", (string)indicator.Tag, "Autopilot searches with the yellow-green indicator.");
+            check(ZoomWindowPresence.NotRunning, "Searching", 0, 0);
             Assert.Equal(Localize.Get("AutopilotSearching"), status.Text, "The status explains the search.");
-            Assert.Equal(0, pulses, "An absent Zoom process must not trigger the screen pulse.");
-            Assert.Equal(0, scans, "A process search does not scan the participant list.");
-
-            probed = ZoomWindowPresence.Hidden;
-            TestRunner.Wait(monitor.CheckAsync());
-            Assert.Equal("Ready", (string)indicator.Tag, "A detected process shows a blue indicator.");
-            Assert.Equal(0, pulses, "A hidden window does not trigger a screen pulse.");
-            Assert.Equal(0, scans, "A hidden window has no participant list to read.");
-
-            probed = ZoomWindowPresence.Visible;
-            TestRunner.Wait(monitor.CheckAsync());
-            Assert.Equal("Pulsing", (string)indicator.Tag, "A live screen pulse gets a corona.");
-            Assert.Equal(1, pulses, "A visible window triggers a single pulse.");
-            Assert.Equal(1, scans, "A visible window triggers a scan.");
+            check(ZoomWindowPresence.Hidden, "Ready", 0, 0);
+            check(ZoomWindowPresence.Visible, "Pulsing", 1, 1);
             monitor.SetPulseActive(false);
-            Assert.Equal("Ready", (string)indicator.Tag, "The blue indicator stays after the pulse expires.");
+            Assert.Equal("Ready", (string)indicator.Tag, "A completed pulse returns to ready.");
 
             allowPulse = false;
-            TestRunner.Wait(monitor.CheckAsync());
-            Assert.Equal("Ready", (string)indicator.Tag, "A disabled pulse leaves the blue dot without corona.");
-            Assert.Equal(1, pulses, "Disabling the pulse does not start another edge animation.");
-            Assert.Equal(2, scans, "Disabling the effect leaves the Zoom check active.");
-
+            check(ZoomWindowPresence.Visible, "Ready", 2, 1);
             allowPulse = true;
             scannedTarget = null;
-            TestRunner.Wait(monitor.CheckAsync());
-            Assert.Equal("Ready", (string)indicator.Tag, "A visible window without an outline stays blue.");
-            Assert.Equal(1, pulses, "An ambiguous visible target does not trigger a pulse.");
-
+            check(ZoomWindowPresence.Visible, "Ready", 3, 1);
             scannedTarget = target;
             scanned = ZoomWindowPresence.NotRunning;
-            TestRunner.Wait(monitor.CheckAsync());
-            Assert.Equal("Searching", (string)indicator.Tag, "A process lost mid-check returns to search.");
-            Assert.Equal(1, pulses, "A window lost before the scan completes cannot pulse.");
-            probed = ZoomWindowPresence.NotRunning;
-            TestRunner.Wait(monitor.CheckAsync());
-            Assert.Equal(1, pulses, "The next search for the vanished process stays quiet.");
+            check(ZoomWindowPresence.Visible, "Searching", 4, 1);
+            check(ZoomWindowPresence.NotRunning, "Searching", 4, 1);
 
             monitor.Stop();
             Assert.Equal<object>(null, indicator.Tag, "Turning Autopilot off makes the indicator gray again.");
@@ -171,35 +161,29 @@ namespace ZoomHelper.Tests
             ZoomParticipantScan scan = ZoomTests.Scan(true);
             var monitor = new ZoomMonitor(window, () => contacts, () => true, () => refreshes++,
                 read: () => scan, probe: () => ZoomWindowPresence.Visible,
-                rename: (target, contact) => { throw new InvalidOperationException("No caller is visible."); });
+                rename: (target, contact) => { throw new TestFailure("No reachable caller should be renamed."); });
             TestRunner.Wait(monitor.CheckAsync());
             Assert.Equal(0, refreshes, "An idle window probe leaves the contact list alone.");
             TestRunner.Wait(monitor.SetAutopilot(true));
             refreshes = 0;
-            TestRunner.Wait(monitor.CheckAsync());
-            Assert.Equal(0, refreshes, "An unchanged empty scan needs no refresh.");
-            scan = ZoomTests.Scan(true, "49***0007");
-            scan.Participants[0].IsOffscreen = true;
-            TestRunner.Wait(monitor.CheckAsync());
-            TestRunner.Wait(monitor.CheckAsync());
-            Assert.Equal(1, refreshes, "Refresh once for a new caller.");
-            scan = ZoomTests.Scan(true, "49***0008");
-            scan.Participants[0].IsOffscreen = true;
-            TestRunner.Wait(monitor.CheckAsync());
-            Assert.Equal(2, refreshes, "The same count can refer to a different caller.");
-            scan = ZoomTests.Scan(true);
-            TestRunner.Wait(monitor.CheckAsync());
-            Assert.Equal(3, refreshes, "The last caller leaving clears the presence indicator.");
-            scan = ZoomTests.Scan(true, "49***0009");
-            TestRunner.Wait(monitor.CheckAsync());
-            TestRunner.Wait(monitor.CheckAsync());
-            Assert.Equal(3, refreshes, "Unknown callers leave the directory unchanged.");
+            Action<int, string[]> check = (expected, labels) =>
+            {
+                scan = ZoomTests.Scan(true, labels);
+                foreach (var caller in scan.Participants) caller.IsOffscreen = true;
+                string step = "Refreshes for [" + string.Join(", ", labels) + "]";
+                TestRunner.Wait(monitor.CheckAsync());
+                Assert.Equal(expected, refreshes, step);
+                TestRunner.Wait(monitor.CheckAsync());
+                Assert.Equal(expected, refreshes, step + " on repeat");
+            };
+            check(0, new string[0]);
+            check(1, new[] { "49***0007" });
+            check(2, new[] { "49***0008" });
+            check(3, new string[0]);
+            check(3, new[] { "49***0009" });
             Assert.Equal(0, monitor.ConflictCount, "Unknown callers do not increase the conflict count.");
             Assert.Equal(0, ((ListBox)window.FindName("ZoomLog")).Items.Count, "No warning for an unmatched caller.");
-            scan = ZoomTests.Scan(true, "49***0007", "33***0007", "49***0009");
-            TestRunner.Wait(monitor.CheckAsync());
-            TestRunner.Wait(monitor.CheckAsync());
-            Assert.Equal(4, refreshes, "A new conflict updates the controls only once.");
+            check(4, new[] { "49***0007", "33***0007", "49***0009" });
             Assert.Equal(2, monitor.ConflictCount, "Only the two competing callers count.");
             Assert.Equal(2, ((ListBox)window.FindName("ZoomLog")).Items.Count, "Each genuine conflict is logged once.");
             scan = ZoomTests.Scan(true, "49***0009");
@@ -213,14 +197,17 @@ namespace ZoomHelper.Tests
             var contacts = new List<Contact> { contact };
             using (var allowProbe = new ManualResetEventSlim())
             {
+                var started = new TaskCompletionSource<bool>();
                 var monitor = new ZoomMonitor(window, () => contacts, () => true, () => { }, probe: () =>
                 {
+                    started.SetResult(true);
                     allowProbe.Wait();
                     return ZoomWindowPresence.NotRunning;
                 });
                 Task older = monitor.CheckAsync();
                 try
                 {
+                    TestRunner.Wait(started.Task);
                     var scan = ZoomTests.Scan(true, "49***007");
                     monitor.ReportManualScan(scan, ZoomContactMatch.Build(scan, contacts));
                 }

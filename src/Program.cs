@@ -13,9 +13,9 @@ using System.Windows.Markup;
 [assembly: System.Reflection.AssemblyTitle("Zoom Phone Helper")]
 [assembly: System.Reflection.AssemblyProduct("Zoom Phone Helper")]
 [assembly: System.Reflection.AssemblyDescription("Match Zoom dial-in participants by the last three or four digits of their phone numbers")]
-[assembly: System.Reflection.AssemblyVersion("2.15.0")]
-[assembly: System.Reflection.AssemblyFileVersion("2.15.0")]
-[assembly: System.Reflection.AssemblyInformationalVersion("2.15.0")]
+[assembly: System.Reflection.AssemblyVersion("2.16.0")]
+[assembly: System.Reflection.AssemblyFileVersion("2.16.0")]
+[assembly: System.Reflection.AssemblyInformationalVersion("2.16.0")]
 [assembly: System.Reflection.AssemblyCopyright("© 2026 @mullewapp")]
 
 

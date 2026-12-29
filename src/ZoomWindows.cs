@@ -116,6 +116,35 @@ namespace ZoomHelper
             return title.ToString();
         }
 
+        // Zoom's selection-only list has no HWND or ScrollPattern. Send the wheel
+        // directly to its meeting, without moving the pointer or activating a window.
+        internal static bool ScrollParticipantList(IntPtr meeting, uint owner, Rect area, int direction)
+        {
+            if (owner == 0 || area.IsEmpty || area.Width < 40 || area.Height < 60 ||
+                !HasClass(meeting, "ConfMultiTabContentWndClass") || !VisibleBounds(meeting).Contains(area))
+                return false;
+
+            // Stay inside the row, away from the scrollbar and centred dialogs.
+            var point = new NativePoint { X = (int)(area.Left + area.Width / 5), Y = (int)(area.Top + area.Height / 2) };
+            if (point.X < short.MinValue || point.X > short.MaxValue || point.Y < short.MinValue || point.Y > short.MaxValue)
+                return false;
+            var position = new IntPtr((point.Y << 16) | (point.X & 0xffff));
+            var delta = new IntPtr((direction < 0 ? -120 : 120) << 16);
+            const uint mouseWheel = 0x020A;
+            const uint abortIfHungOrClosed = 0x22;
+            IntPtr ignored;
+            IntPtr hit = WindowFromPhysicalPoint(point);
+            return ProcessId(meeting) == owner && ProcessId(hit) == owner && GetAncestor(hit, 2) == meeting &&
+                SendMessageTimeout(meeting, mouseWheel, delta, position, abortIfHungOrClosed, 250, out ignored) != IntPtr.Zero;
+        }
+
+        [DllImport("user32.dll")]
+        private static extern IntPtr WindowFromPhysicalPoint(NativePoint point);
+
+        [DllImport("user32.dll")]
+        private static extern IntPtr SendMessageTimeout(IntPtr window, uint message, IntPtr wParam, IntPtr lParam,
+            uint flags, uint timeout, out IntPtr result);
+
         internal static bool IsZoomPopup(IntPtr window, IntPtr meeting)
         {
             return window != meeting && IsRelated(window, meeting) && IsWindowVisible(window) &&

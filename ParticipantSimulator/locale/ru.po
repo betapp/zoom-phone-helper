@@ -210,6 +210,18 @@ msgctxt "Waiting"
 msgid "Waiting room"
 msgstr "Зал ожидания"
 
+msgctxt "WaitingSection"
+msgid "Waiting room ({0}), Expanded"
+msgstr "Зал ожидания ({0}), Развернуто"
+
+msgctxt "JoinedSection"
+msgid "Joined ({0}), Expanded"
+msgstr "Подключились ({0}), Развернуто"
+
+msgctxt "WaitingCaller"
+msgid "{0}, Admit"
+msgstr "{0}, Принять"
+
 msgctxt "Wrong"
 msgid "Wrong number in dialog"
 msgstr "Неверный номер в окне"

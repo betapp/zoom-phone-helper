@@ -22,6 +22,7 @@ namespace ParticipantSimulator
 
         internal IntPtr Handle { get; private set; }
         internal event Action Closed;
+        internal event Action<int> Wheel;
 
         internal NativeWindow(string className, string title, int width, int height,
             FrameworkElement content, IntPtr owner, bool popup, bool paired = false)
@@ -102,6 +103,10 @@ namespace ParticipantSimulator
             {
                 switch (message)
                 {
+                    case 0x020a:
+                        if (host.Wheel == null) break;
+                        host.Wheel((short)(wParam.ToInt64() >> 16));
+                        return IntPtr.Zero;
                     case setFocus:
                         if (host.source != null) SetFocus(host.source.Handle);
                         return IntPtr.Zero;

@@ -95,7 +95,7 @@ namespace ParticipantSimulator
             }
             else if (string.IsNullOrWhiteSpace(label)) row.Kind = RowKind.Blank;
             else if (Regex.IsMatch(label, @"^(Warteraum|Waiting room)\b", RegexOptions.IgnoreCase)) row.Kind = RowKind.Waiting;
-            else if (Regex.IsMatch(label, @"^(Im Meeting|In the meeting)\b", RegexOptions.IgnoreCase)) row.Kind = RowKind.Meeting;
+            else if (Regex.IsMatch(label, @"^(Beigetreten|Joined|Im Meeting|In (?:the )?meeting)\b", RegexOptions.IgnoreCase)) row.Kind = RowKind.Meeting;
             else if (Regex.IsMatch(label, @"\b(Host|Gastgeber)\b", RegexOptions.IgnoreCase)) row.Kind = RowKind.Host;
             return row;
         }
